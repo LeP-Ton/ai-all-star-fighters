@@ -75,6 +75,9 @@ function art(id) {
   img.src = `assets/${id}.webp`;
   return img;
 }
+function sceneFor(stageInfo) {
+  return scenes[stageInfo.id] ??= art(stageInfo.id);
+}
 function init() {
   $$('[data-icon]').forEach(el => el.innerHTML = icon(el.dataset.icon));
   $('#modes').innerHTML = modes.map((name,i) =>
@@ -85,13 +88,9 @@ function init() {
     return `<button class="card" data-index="${i}" aria-label="${f.name}" style="--tone:${f.color};--dark:${f.glow};--fx:-${f.face[0]}%;--fy:-${f.face[1]}%">
       <span class="art"><img draggable="false" alt="" src="${portraits[f.id].src}"></span><span class="label ${hanzi}">${f.name}</span></button>`;
   }).join('');
-  for (const s of stages) scenes[s.id] = art(s.id);
-  for (let i = 0; i < 3; i++) sprites['magic'+i] = art('magic'+i);
-  sprites.fire = art('fire');
   savePrefs();
   updateSelection();
   buildPads();
-  for (const f of fighters) sprites[f.id] = art(f.id);
   requestAnimationFrame(frame);
 }
 
@@ -127,7 +126,7 @@ function updateSelection() {
   const backdrop = $('.backdrop');
   if (backdrop.dataset.stage !== stages[stage].id) {
     backdrop.dataset.stage = stages[stage].id;
-    backdrop.style.setProperty('--preview', 'url("' + scenes[stages[stage].id].src + '")');
+    backdrop.style.setProperty('--preview', 'url("' + sceneFor(stages[stage]).src + '")');
   }
   $('#stageName').innerHTML = icon('stage') + stages[stage].name;
   $('#switchSide').innerHTML = `${icon('swap')} 切换选手 <b class="${side ? 'right' : 'left'}">${tags[side]}</b><kbd>Tab</kbd>`;
@@ -186,7 +185,7 @@ function settings() {
 }
 function stagePicker() {
   panel('stages', '选择场地', `<div class="stage-list">${stages.map((s, i) =>
-    `<button data-pick="${i}" aria-pressed="${stage === i}"><img src="${scenes[s.id].src}" alt="">${s.name}</button>`).join('')}</div>`);
+    `<button data-pick="${i}" aria-pressed="${stage === i}"><img src="${sceneFor(s).src}" alt="">${s.name}</button>`).join('')}</div>`);
 }
 function pause() {
   if (!match || modal.open || match.phase === 'done') return;
@@ -272,25 +271,58 @@ function showKeys() {
   }
 }
 
+// 网页首局只请求上场角色的图集。命中火花在第三张特效图上，所有对局均需要。
+function battleImages(roster,stageInfo) {
+  const ids=new Set(['magic2']);
+  const images=new Set([sceneFor(stageInfo)]);
+  for (const f of roster) {
+    images.add(portraits[f.id]);
+    ids.add(f.id);
+    ids.add(f.id+'-action');
+    ids.add(f.signature);
+    ids.add('magic'+Math.floor(fighters.indexOf(f)/4));
+    if (f.spell==='pillar') ids.add('fire');
+  }
+  for (const id of ids) images.add(sprites[id] ??= art(id));
+  return [...images];
+}
+
+async function prepareBattle(roster,stageInfo) {
+  const images=battleImages(roster,stageInfo);
+  const notice=$('#notice');
+  let done=0, visible=false;
+  const progress=()=>{ notice.textContent=`正在载入对战　${done} / ${images.length}`; };
+  // 慢速连接持续显示进度，缓存命中或离线启动时避免提示闪烁。
+  const timer=setTimeout(()=>{
+    clearTimeout(noticeTimer);
+    visible=true;
+    progress();
+    notice.hidden=false;
+  },200);
+  try {
+    await Promise.all(images.map(async image=>{
+      if (image.complete && !image.naturalWidth) image.src=image.src;
+      await image.decode();
+      done++;
+      if (visible) progress();
+    }));
+  } finally {
+    visible=false;
+    clearTimeout(timer);
+    notice.hidden=true;
+  }
+}
+
 async function start() {
   if (loading) return;
   loading = true;
   const roster = selected.map(i => fighters[i]), stageInfo = stages[stage];
-  const timer = setTimeout(() => notify('正在准备场地…'), 200);
   try {
-    // 补帧图集只在首次选中该角色时解码，镜像双方复用同一个资源。
-    for (const f of roster) {
-      sprites[f.id+'-action'] ??= art(f.id+'-action');
-      sprites[f.signature] ??= art(f.signature);
-    }
-    const assets = [scenes[stageInfo.id], sprites.magic2, sprites.fire, ...roster.flatMap(f =>
-      [sprites[f.id], sprites[f.id+'-action'], sprites[f.signature], portraits[f.id], sprites['magic'+Math.floor(fighters.indexOf(f)/4)]])];
-    await Promise.all([...new Set(assets)].map(img => img.decode()));
+    await prepareBattle(roster,stageInfo);
   } catch {
-    notify('素材未能载入，请保留完整的 assets 文件夹。');
+    notify(location.protocol==='file:' ? '素材未能载入，请检查游戏文件。' : '素材未能载入，请检查网络并再次开始。');
     return;
   } finally {
-    clearTimeout(timer);
     loading = false;
   }
   modal.close();
