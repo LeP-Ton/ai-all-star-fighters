@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 全明星格斗 · 多轮对战评测</title>
+<style>
+:root{color-scheme:light;--paper:#f5f6f8;--ink:#14263b;--line:#d8dfe6;--dim:#516074;--teal:#006c64;--navy:#102238;font:16px/1.7 "Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font-variant-numeric:tabular-nums}
+header{background:linear-gradient(110deg,#0e1e32,#163556);color:white;padding:32px 0 35px;border-top:5px solid #65dacc}
+main,header>div,footer{width:min(1120px,93%);margin:auto}
+nav,.flex{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+nav{font-size:14px;color:#aec3da}nav b,.num{color:#83e2d4;letter-spacing:1px}
+nav a{color:#eef6ff;margin-right:18px;text-decoration:none}a{color:var(--teal);text-underline-offset:4px}a:hover{text-decoration:underline}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(27px,3.4vw,43px);line-height:1.36;margin:22px 0 10px;letter-spacing:.02em}
+header p{color:#d6e6f4;max-width:930px}
+h2{font-size:clamp(21px,2.5vw,26px);line-height:1.4}h2 small{font-size:16px;vertical-align:3px;color:var(--teal);margin-right:14px;letter-spacing:.08em}
+h3{margin:20px 0 6px;font-size:18px}
+section{padding:32px 0;border-bottom:1px solid var(--line);scroll-margin-top:6px}
+p{margin-top:9px}section>p,.muted,figcaption,li{color:var(--dim)}
+strong,b{font-weight:700}section strong{color:var(--ink)}.muted,figcaption,footer{font-size:14px}
+.tabs{display:flex;gap:3px;flex-wrap:wrap;background:#e4e9ef;padding:4px;border-radius:9px}
+button{font:inherit;cursor:pointer;color:var(--dim);background:transparent;border:0;padding:6px 15px;font-size:14px;border-radius:6px;font-weight:700}
+button:hover{background:#fff}button[aria-pressed=true]{color:white;background:var(--navy)}
+:focus-visible{outline:3px solid #de841e;outline-offset:2px}
+.scroll{overflow:auto;margin:16px 0 0;max-width:100%;border-radius:10px;background:#fff;border:1px solid var(--line)}
+table{border-spacing:0;width:100%;white-space:nowrap;border-collapse:separate;text-align:right;font-size:15px}
+th,td{padding:8px 16px;border-bottom:1px solid #e2e7ec}
+th:first-child,td:first-child{text-align:left;font-weight:700}
+thead th{color:#42536a;font-size:14px;background:#eef1f5}
+tr:last-child td,tr:last-child th{border-bottom:0}
+tbody tr:hover{background:#ecf5f5}
+#heat{min-width:875px;border-spacing:3px;table-layout:fixed;padding:7px}
+#heat :is(th,td){padding:5px 2px;text-align:center;border:0;border-radius:4px}
+#heat th{font:700 13px/2 "Microsoft YaHei",sans-serif;background:white}
+#heat th:first-child{width:94px;text-align:left;padding-left:8px;position:sticky;left:0}
+#heat th:last-child{width:78px}
+#heat td{font:600 15px/1.4 Arial,sans-serif}
+#heat td:last-child{font-weight:800;background:#edf1f5}
+#heat tbody tr:hover th{background:#ebf2f6}
+#heat td:hover:not(:last-child){box-shadow:inset 0 0 0 2px #14263b}
+.legend{display:flex;gap:7px;align-items:center}.legend i{width:110px;display:inline-block;height:11px;border-radius:2px;background:linear-gradient(90deg,#a23241,#fff0ed,#edf1f6,#e0f4ed,#00675d)}
+#result{color:var(--ink);font-size:15px;margin-top:10px}
+.split{display:grid;gap:22px;grid-template-columns:1fr 1fr;margin-top:18px}
+.split article{background:white;border:1px solid var(--line);border-radius:10px;padding:18px 22px}
+article h3{margin-top:0}article p{color:var(--dim);font-size:15px}
+figure{margin:16px 0 0}
+figure img{display:block;width:100%;border-radius:8px}
+figcaption{margin-top:8px}
+.art{margin-top:29px;padding-top:20px;border-top:1px dashed #c5cfdc}
+.art h3{margin-top:0}
+.side{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:24px}
+.side figure{margin:0}
+li{padding-left:6px;margin-bottom:8px}li::marker{color:var(--teal);font-weight:700}ol,ul{padding-left:22px;margin:14px 0 0}
+.note{padding:14px 18px;border-left:4px solid #0e847a;background:#e6f3f1;margin-top:18px;color:#144b46}
+details{margin-top:14px}summary{cursor:pointer;font-weight:700;color:#005f59}
+code{font-family:Consolas,monospace;padding:2px 5px;background:#e4eaf0;border-radius:4px;overflow-wrap:anywhere}
+footer{color:var(--dim);padding:20px 0 38px}
+@media(max-width:780px){.split,.side{grid-template-columns:1fr}.tabs{margin-top:6px}button{padding:6px 9px}section{padding:24px 0}.scroll{border-radius:6px}nav a{margin-right:11px}header{padding:20px 0 25px}.split{gap:12px}th,td{padding:7px 10px}body{font-size:15px}}
+@media print{*{print-color-adjust:exact}header{padding:10px}nav div,.tabs,footer a{display:none}.scroll{overflow:visible}#heat{min-width:0}#heat td,#heat th,td,th{font-size:10px}figure,.split,table,.art{break-inside:avoid}body{background:white;font-size:12px}}
+</style>
+</head>
+<body>
+<header id="top"><div>
+<nav><b>AI 全明星格斗　/　对战评测</b><div><a href="#match">对局</a><a href="#balance">平衡</a><a href="#art">美术</a><a href="#plan">建议</a><a href="#method">方法</a></div></nav>
+<h1>困难档 GLM 胜率超八成，Claude 火柱命中难辨</h1>
+<p>10 位角色，45 组对手，共 72,360 局模拟。建议先调整电脑防守、补齐技能命中反馈，再逐人调整伤害。</p>
+</div></header>
+<main>
+<section id="match">
+<div class="flex"><h2><small>01</small>谁更容易打赢谁</h2>
+<div class="tabs" id="switch" role="group" aria-label="显示哪组胜率">
+<button type="button" data-index="0" aria-pressed="false">简单</button>
+<button type="button" data-index="1" aria-pressed="false">普通</button>
+<button type="button" data-index="2" aria-pressed="true">困难</button>
+<button type="button" data-index="3" aria-pressed="false">普通 · 统一倍率</button>
+</div></div>
+<div class="flex muted" style="margin-top:12px"><span>每格为行角色对列角色的胜率（%），双方各有 120 局从左边开场。末列合计 2,160 局。</span><span class="legend">低<i></i>高</span></div>
+<div class="scroll" role="region" tabindex="0" aria-label="角色胜率表，可横向滚动">
+<table id="heat" aria-label="角色两两对战胜率"></table>
+</div>
+<p id="result" aria-live="polite"></p>
+<p class="muted">按总胜率排序。平局计入分母。每组只有 240 局，相差几个百分点时，优先看三轮是否同向。</p>
+<details><summary>查看三轮胜率、技能命中与伤害</summary>
+<div class="scroll"><table id="detail" aria-label="三轮分项统计"></table></div>
+<p class="muted">每轮每人 720 局。命中指施放后至少一次未被格挡的直接命中，多段只计一次。平均伤害含落空的施放，分子只计实际扣除的非格挡体力。详情随上方难度切换。</p>
+</details>
+</section>
+<section id="balance">
+<h2><small>02</small>哪些差距值得先改</h2>
+<div class="split">
+<article><h3>GLM 的优势随难度放大</h3>
+<p>简单、普通、困难依次赢下 <strong>59.0%、67.5%、81.7%</strong>。困难三轮分别为 81.0%、82.1%、81.9%，对每个角色均超过 74%。对 SEED 是 215 胜、25 负。</p>
+<p>只取消电脑在危险时优先使用反击的分支，改走通用防守，保留主动施法。困难档 2,160 局的反击触发从 4,526 次降到 2,305 次，胜率降到 <strong>66.5%</strong>。普通档从 67.5% 降到 58.8%。</p>
+<p>反击姿态能从起手持续到第 25 帧，触发后还有 25 帧无敌。下一轮应分别试验电脑的触发频率和反击后的保护时长，避免同时削弱真人操作。</p></article>
+<article><h3>速攻型的移动优势没有充分兑现</h3>
+<p>普通档把所有角色的伤害倍率设为 1，保留速度与技能。<strong>SEED 从 36.9% 升到 49.5%，Gemini 从 38.9% 升到 49.5%</strong>。相反，Claude 从 54.0% 降到 42.7%。</p>
+<p>三者原倍率分别为 0.90、0.91 和 1.12，普攻、技能、必杀都受影响。以满额五段必杀为例，SEED 造成 306 点，Claude 造成 381 点，相差 75 点。</p>
+<p>统一所有人的倍率会改变整组对手。这项实验显示了敏感性，具体调整量仍需逐人测试。SEED 在普通档的后撤打法中能赢 85.2%，尤其要防止远程压制随之过强。</p></article>
+</div>
+<h3>逐人试调后，SEED 和 Gemini 仍难打赢 GLM</h3>
+<p>普通档每次只改一名角色的伤害倍率，九名对手保持原样。每人 2,160 局，与原版使用相同的初始随机序列。</p>
+<div class="scroll"><table aria-label="单个角色的伤害倍率对照">
+<thead><tr><th>试调对象</th><th>原倍率 → 试验倍率</th><th>原胜率</th><th>试验胜率</th><th>三轮试验胜率</th><th>试验中对 GLM</th></tr></thead>
+<tbody>
+<tr><th scope="row">SEED</th><td>0.90 → 0.93</td><td>36.9%</td><td>41.2%</td><td>41.5% / 41.9% / 40.0%</td><td>22.9%</td></tr>
+<tr><th scope="row">Gemini</th><td>0.91 → 0.94</td><td>38.9%</td><td>42.3%</td><td>41.9% / 43.3% / 41.5%</td><td>27.1%</td></tr>
+<tr><th scope="row">Claude</th><td>1.12 → 1.09</td><td>54.0%</td><td>52.0%</td><td>52.2% / 51.7% / 52.1%</td><td>34.2%</td></tr>
+</tbody></table></div>
+<p>SEED 和 Gemini 的胜率在三轮中均有提高，面对 GLM 仍不足三成。Claude 原本就在五成附近，降低倍率的优先级较低。以上试验值未进入正式游戏。</p>
+<h3>普通电脑容易被重复打法压制，困难电脑又很少吃重击</h3>
+<p>每种打法、每档各 1,080 局。下表显示左侧输入脚本的胜率。电脑侧使用原版人机逻辑。</p>
+<div class="scroll"><table id="scripted" aria-label="五种输入脚本战胜电脑的比率"></table></div>
+<p>轻击第 4 帧开始命中，重击要等到第 13 帧。普通电脑通常两次决策相隔 12–24 帧，困难电脑为 7–14 帧。普通档容易错过第一击，困难档却有充足机会应对重复重击。追身重击在困难档 1,080 局中仅赢 2 局。</p>
+<p>墙角定点测试中，GPT 对 Claude 连续三次轻击可造成 175 点伤害，第一击后持续防守能挡住下一轮攻击。应优先测试电脑能否在连招间隙防守，现有数据不足以认定无限连。</p>
+<h3>必杀占了约四成伤害，也占用了短局里的演出时间</h3>
+<div class="scroll"><table id="tempo" aria-label="回合时间与必杀影响"></table></div>
+<p>每次必杀插画停留 49 帧，约 0.82 秒。普通档一局双方平均发动 3.21 次，十名角色都用同一套五段攻击。插画区分了角色，攻击节奏仍很相似。建议先缩短同局重复演出，再测试不同角色的起手和站位要求。</p>
+<p class="muted">局长为从可操作到分出胜负的模拟时长，包含命中停顿与插画，不含开场和结算。净用时只统计游戏倒计时消耗。伤害占比用必杀非格挡扣血除以总扣血。先命中和先开必杀分别排除同帧事件，仅表示相关性。</p>
+<div class="note"><strong>另外两处值得关注</strong>　Grok 在普通档有 23.4% 的命中发生在对手距场地边缘 160 个逻辑单位以内，其他角色均低于 2.5%。GPT 在困难档的专属技只有 45.0% 能直接命中，简单档为 79.6%。前者适合检查墙角推挤，后者适合检查电脑对直线弹体的防守。两项都需要真人对局复核。</div>
+</section>
+<section id="art">
+<h2><small>03</small>画面何时会让玩家误判</h2>
+<p>选人立绘、场地和必杀插画的辨识度高，红蓝血条也容易区分。最影响操作的是交手瞬间的信息。下图由当前游戏的绘制代码和原素材生成，关闭震屏，前三组裁取了局部。点图可查看原尺寸。</p>
+<div class="art">
+<h3>Claude 的火柱在最需要反馈时消失</h3>
+<p>三档共 18,529 次火柱进入有效判定，<strong>16,987 次（91.7%）在首个有效帧接触后移除</strong>，其中包含格挡和反击。地面预警仍在，前一帧柱高为零，接触后只剩通用火花。建议让火柱动画在命中后再独立播放 8–12 帧，并保留一次伤害判定。</p>
+<figure><a href="pillar.jpg"><img src="pillar.jpg" alt="火柱的脚下预警、成功命中后的白色闪光及落空时可见的橙色柱体"></a>
+<figcaption>星穹圣殿，Claude 对 SEED，初始横向距离 420。中、右均截取按键后第 35 帧（从 0 开始）。右图中 SEED 在落点确定后向右走，左图是第 25 帧。</figcaption></figure>
+</div>
+<div class="art">
+<h3>墙角贴身时，两人、光效和召唤物争夺同一块画面</h3>
+<p>同角色对战的头顶标签可区分双方，但衣服、发色与轮廓完全相同。重击弧光还会压住二号标签。受击提亮、白色爆点与多层光圈叠加后，手脚被遮住，靠墙的召唤物也有部分超出画面。</p>
+<figure><a href="mirror.jpg"><img src="mirror.jpg" alt="霓虹之巅的两名 GLM 在右墙边待机、重击和必杀对比"></a>
+<figcaption>霓虹之巅，双 GLM，中心位置 1,376 和 1,504，间距为最小值 128。建议二号使用异色服饰或描边，标签最后绘制，降低叠加闪光，并为召唤物留出边界。</figcaption></figure>
+</div>
+<div class="art">
+<h3>防守和重击准备动作的身体轮廓一致</h3>
+<p>每名角色有九个姿势，走路在待机与迈步间切换。重击准备前 11 帧复用防守图，能靠护盾和前移区分。明显的伸手姿势只领先首次判定 2 帧，约 33 毫秒。建议先补向后蓄力和重心前移两个姿势，再补走路过渡帧。</p>
+<figure><a href="poses.jpg"><img src="poses.jpg" alt="GPT 防守与重击第六帧使用同一姿势，到第十一帧才伸手"></a>
+<figcaption>樱落天阁，GPT 面向右。前两张是持续防守和重击的第 6 帧，第三张是重击第 11 帧。重击从第 13 帧开始判定。</figcaption></figure>
+</div>
+<div class="art side"><div>
+<h3>同帧必杀只给二号展示插画</h3>
+<p>双方能量都扣掉，两招都进入施放状态，画面只展示后写入的二号角色。基准中有 319 局双方首次必杀同帧触发。建议使用双人分屏，明确交代双方都放了招。</p>
+<p class="muted">樱落天阁，Claude 与 Qwen 满能量同帧出招，画面顶部两边能量均为 0%。这项发现涉及演出表现，不能推出二号伤害更高。</p></div>
+<figure><a href="dual.jpg"><img src="dual.jpg" alt="双方同时消耗必杀能量，只展示了二号 Qwen 的插画"></a></figure>
+</div>
+<h3>小屏下最难读的是冷却和训练提示</h3>
+<p>浏览器在 844 × 390 横屏时，角色卡字号约 8.1–9.1 像素，战斗画布中的冷却字约 7.4 像素，训练控件文字约 7.8 像素。选择界面的角色定位和技能说明也需要额外查找。建议冷却改成大图标配数字，选中卡片直接显示定位和技能用途。</p>
+<p class="muted">桌面浏览器另检查了 1280 × 720 和 390 × 844。横屏用鼠标位置点击 GLM 卡片，角色正常切换且布局稳定。未在真机上测试触控。</p>
+</section>
+<section id="plan">
+<h2><small>04</small>建议的改动顺序和复测条件</h2>
+<ol>
+<li><strong>先修画面对不上判定的问题。</strong>把火柱的表现和碰撞寿命分开，再修同帧必杀。对照站立、格挡、反击、躲开四种场景，确认看得到释放结果，扣血和无敌帧不变。</li>
+<li><strong>先调电脑，保留真人招式作参照。</strong>让困难 GLM 对危险的处理在格挡、反击与观察之间变化。普通电脑只在连招结束处尝试防守，避免提高全局反应速度。分别重跑追身轻击、匀速轻击和追身重击。</li>
+<li><strong>逐人调数值。</strong>电脑调整后，以原始倍率重建基准。如果 SEED 和 Gemini 仍持续落后，可用本次试验倍率与只提升近身连击收益两种方案对照，复查后撤脚本和对 GLM 的交手表现。</li>
+<li><strong>再用真人对局检查动作可读性。</strong>优先让两名玩家换边打 GLM 对 SEED、Grok 对 GPT 和同角色对战。记录能否认出重击起手、看清墙角落点、识别谁在放必杀，普通档模拟可先把连续三轮超出 45%–55% 的角色列入复查名单。</li>
+</ol>
+</section>
+<section id="method">
+<h2><small>05</small>如何复核这组结果</h2>
+<p><strong>共 72,360 局评测样本</strong>，含 32,400 局原版同难度电脑互打、10,800 局普通档统一伤害倍率、6,480 局 GLM 防守对照、6,480 局逐人试调和 16,200 局固定输入。只用第一项估计原版角色胜率，其余均为单独实验。</p>
+<ul>
+<li>基准每档 10,800 局，45 组不同角色，每组 3 轮，每轮 80 局，双方各站左边 40 局。三档合计 45 局平局，没有超时。每档左侧胜率依次为 49.9%、49.0%、49.9%。</li>
+<li>调用游戏的战斗引擎和电脑决策，左侧另存决策状态和随机序列，补齐与右侧相同的打中后退让逻辑。从可操作帧开始，按每秒 60 帧模拟，60 秒限时，单局独立。各档使用不同的固定种子，对照沿用对应基准的种子。</li>
+<li>若仅把每局视作独立二项抽样，胜率接近 50% 时，每名角色每档的 95% 误差幅度约为 ±2.1 个百分点，单个对局组合约为 ±6.3 个百分点。此估算只反映抽样波动，无法涵盖电脑打法偏好。</li>
+<li>另做 1,620 组随机序列跟随角色的换边重放，不计入样本总数。1,617 组体力与时长一致，1,619 组胜者一致。三个偏差样例都在 GPT 弹体横向距离接近 106 时出现。困难档 GPT 对 DeepSeek、种子 20041732 在第 50 个逻辑帧落在阈值两侧，最终胜者改变。建议统一碰撞坐标精度后复测。</li>
+</ul>
+<details><summary>复跑命令和数据文件</summary>
+<p>游戏基线为 <code>7fa2cd3</code>，使用项目现有的 Node.js 运行环境。在项目根目录运行 <code>node tools/simulate.cjs 0</code>，将 0 换成 1 或 2 可复跑普通或困难。末尾加 <code>--quick</code> 只复查流程。运行 <code>node --test</code> 检查现有逻辑和统计器。三档原始汇总存放在 <a href="data.js">data.js</a>。</p>
+<p>匀速输入按模拟经过的帧计算，包含停顿。追身与拉扯脚本使用战斗逻辑帧，能精确判断距离、能量或冷却。每种脚本覆盖 90 种有序配对，各 12 局。左侧为脚本，右侧为游戏内电脑。</p>
+</details>
+<p class="note">本轮没有改动正式玩法、角色数值或美术。对战模拟描述当前电脑策略的表现。真人竞技胜率、触屏手感和设备帧率仍需另外测试。</p>
+</section>
+</main>
+<footer class="flex"><span>2026 年 12 月 12 日　·　会话 2　·　AI 全明星格斗</span><a href="#top">回到顶部 ↑</a></footer>
+<script src="data.js"></script>
+<script>
+'use strict';
+const names = samples[0].fighters;
+const levels = ['简单','普通','困难','普通 · 统一倍率'];
+const groups = [...samples.map(s=>s.league),samples[1].equalPower];
+const summaries = [
+  '简单档中 Qwen 领先，胜率 59.9%。Gemini 和 SEED 均为 37.8%。',
+  '普通档中 GLM 为 67.5%，Grok 为 62.6%。两人直接交手时 GLM 赢了约一半。',
+  '困难档中 GLM 对九位对手的胜率为 74.6% 至 89.6%。对 SEED 的 240 局中赢了 215 局。',
+  '仅在对照进程中统一十人的伤害倍率。SEED 和 Gemini 都回到 49.5%，GLM 仍有 61.3%。'
+];
+const pct = (a,b)=> (100*a/b).toFixed(1)+'%';
+const sum = (rows,key)=>rows.reduce((n,row)=>n+row[key],0);
+function makeTable(id,fields,rows) {
+  const table = document.getElementById(id);
+  table.innerHTML='<thead><tr>'+fields.map(field=>`<th scope="col">${field}</th>`).join('')+'</tr></thead>'+
+    '<tbody>'+rows.map(([name,...rest])=>`<tr><th scope="row">${name}</th>${rest.map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')+'</tbody>';
+}
+function show(index) {
+  const {pairs,rows,waves}=groups[index];
+  const order = rows.map((_,i)=>i).sort((a,b)=>rows[b].wins-rows[a].wins);
+  makeTable('heat',['角色 ↓',...order.map(i=>names[i]),'总胜率'],order.map(i=>[
+    names[i],...order.map(j=>i===j?'—':(pairs[i][j].wins*100/pairs[i][j].n).toFixed(1)),pct(rows[i].wins,rows[i].n)
+  ]));
+  const grid = document.querySelector('#heat tbody');
+  order.forEach((i,a)=>order.forEach((j,b)=>{
+    const el=grid.rows[a].cells[b+1],cell=pairs[i][j];
+    if(i===j){el.style.color='#9ea9b6';return}
+    const d=cell.wins/cell.n-.5;
+    const f=Math.min(1,Math.abs(d)/.31);
+    const target=d>0?[0,103,93]:[162,50,65];
+    const rgb=[241,244,248].map((x,k)=>Math.round(x*(1-f)+target[k]*f));
+    el.style.backgroundColor=`rgb(${rgb.join(',')})`;
+    el.style.color=f>.63?'white':'#0b1b29';
+    el.title=`${names[i]} 对 ${names[j]}　${cell.wins} 胜　${cell.n-cell.wins-cell.draws} 负　${cell.draws} 平`;
+  }));
+  document.getElementById('result').textContent=summaries[index];
+  document.querySelectorAll('#switch button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
+  makeTable('detail',['角色','第一轮','第二轮','第三轮','专属技命中率','每次专属技伤害','必杀命中率','每次必杀伤害'],order.map(i=>{
+    const r=rows[i];
+    return [names[i],...waves.map(w=>pct(w[i],r.n/3)),pct(r.skillLanded,r.skill),(r.skillDamage/r.skill).toFixed(1),
+      pct(r.ultLanded,r.ult),(r.ultDamage/r.ult).toFixed(1)];
+  }));
+}
+document.querySelectorAll('#switch button').forEach((b,i)=>b.addEventListener('click',()=>show(i)));
+show(2);
+const inputs = [
+  ['追身轻击','朝对手移动，距离小于 210，每 12 个逻辑帧点轻击'],
+  ['追身重击','朝对手移动，距离小于 292，每 10 个逻辑帧点重击'],
+  ['远程拉扯','后撤，每 10 个逻辑帧检查专属技或满能量必杀'],
+  ['每秒五次','始终向右，每 12 帧点轻击，无视距离'],
+  ['每十八帧','始终向右，每 18 帧点轻击，无视距离']
+];
+makeTable('scripted',['固定输入',...levels.slice(0,3),'操作方式'],inputs.map(([key,desc])=>[
+  key,...samples.map(d=>pct(sum(d.probes[key],'wins'),sum(d.probes[key],'n'))),desc
+]));
+makeTable('tempo',['难度','局长中位数','净用时中位数','双方场均必杀','必杀伤害占比','先命中胜率','先开必杀胜率'],
+  samples.map(({league:{rows,totals:t,times,ticks}},i)=>[levels[i],times[1]+' 秒',ticks[1]+' 秒',
+    (sum(rows,'ult')/t.n).toFixed(2),pct(sum(rows,'ultDamage'),sum(rows,'damage')),pct(t.firstWon,t.first),pct(t.ultWon,t.ult)]));
+</script>
+</body>
+</html>
