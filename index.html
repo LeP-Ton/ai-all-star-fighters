@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c0e2c">
+  <title>AI 全明星格斗</title>
+  <link rel="icon" href="assets/star.svg">
+  <link rel="stylesheet" href="src/style.css">
+  <link rel="preload" as="image" href="assets/sky.webp">
+  <script defer src="src/roster.js"></script>
+  <script defer src="src/atlas.js"></script>
+  <script defer src="src/battle.js"></script>
+  <script defer src="src/audio.js"></script>
+  <script defer src="src/render.js"></script>
+  <script defer src="src/main.js"></script>
+</head>
+<body>
+  <main id="game">
+    <section id="select" aria-label="选择对战角色">
+      <div class="backdrop"></div>
+      <div class="figure left" aria-hidden="true"><img id="portrait0" alt="" src="assets/gpt-art.webp"></div>
+      <div class="figure right" aria-hidden="true"><img id="portrait1" alt="" src="assets/claude-art.webp"></div>
+      <div class="veil"></div>
+      <canvas id="stars" width="1600" height="900" aria-hidden="true"></canvas>
+      <header>
+        <h1><img src="assets/star.svg" alt=""><span>AI 全明星格斗<small>ALL STAR FIGHTERS</small></span></h1>
+        <nav id="modes" aria-label="对战模式"></nav>
+        <div class="tools">
+          <button class="circle" data-icon="keys" data-act="help" aria-label="操作说明" title="操作说明 (H)"></button>
+          <button class="circle" data-icon="sound" data-act="sound" aria-label="声音" title="声音 (M)"></button>
+          <button class="circle" data-icon="gear" data-act="settings" aria-label="对战设置" title="对战设置"></button>
+          <button class="circle" data-icon="expand" data-act="fullscreen" aria-label="全屏" title="全屏 (F)"></button>
+        </div>
+      </header>
+
+      <div class="versus" aria-label="对决">
+        <svg viewBox="0 0 400 400" aria-hidden="true">
+          <defs>
+            <linearGradient id="metal" x1="0" x2=".12" y1="0" y2="1">
+              <stop stop-color="#fff5c2"/><stop offset=".21" stop-color="#fffef8"/>
+              <stop offset=".42" stop-color="#ffe39c"/><stop offset=".51" stop-color="#edaa47"/>
+              <stop offset=".53" stop-color="#ffdc7b"/><stop offset=".78" stop-color="#fff7c8"/>
+              <stop offset="1" stop-color="#e99842"/>
+            </linearGradient>
+            <linearGradient id="glint" x1="0" y1="1" x2="1" y2="0">
+              <stop stop-color="#f1a548" stop-opacity="0"/><stop offset=".5" stop-color="#fff8d8"/>
+              <stop offset="1" stop-color="#f8b353" stop-opacity="0"/>
+            </linearGradient>
+            <radialGradient id="sunglow">
+              <stop stop-color="#fffde3"/><stop offset=".18" stop-color="#ffdd6d" stop-opacity=".92"/>
+              <stop offset="1" stop-color="#f36f00" stop-opacity="0"/>
+            </radialGradient>
+            <path id="vs" d="M53 145 L135 136 L114 149 L134 223 L205 130 L180 132 L247 123 L235 134 L114 282 L78 155 Z M324 166 C323 142 306 132 281 138 C251 145 242 161 264 172 L295 187 C352 218 291 268 224 271 Q193 273 171 262 L188 211 Q192 253 241 249 C274 246 293 230 268 216 L234 198 C184 172 241 122 302 118 Q326 116 344 124 Z"/>
+            <path id="gleam" d="M0 -26 Q1 -2 20 0 Q1 1 0 26 Q-1 1 -20 0 Q-1 -2 0 -26Z"/>
+          </defs>
+          <g fill="none" stroke="#ffdd99">
+            <circle cx="200" cy="200" r="153" opacity=".44"/>
+            <circle cx="200" cy="200" r="147" stroke-dasharray="1 5" stroke-width="3" opacity=".56"/>
+            <circle cx="200" cy="200" r="131" opacity=".27"/>
+            <path opacity=".68" d="M53 131A162 162 0 0 1 188 38 M347 269A162 162 0 0 1 212 362 M67 296A164 164 0 0 0 183 363 M333 104A164 164 0 0 0 217 37"/>
+            <path opacity=".4" d="M200 16 L384 200 L200 384 L16 200 Z M200 47 L353 200 L200 353 L47 200Z"/>
+            <path d="M200 16L208 42L200 68L192 42Z M200 332L208 358L200 384L192 358Z"/>
+          </g>
+          <g fill="#ffe7ab">
+            <use href="#gleam" transform="translate(200 42) scale(.8)"/>
+            <use href="#gleam" transform="translate(200 358) scale(.8)"/>
+            <use href="#gleam" transform="translate(46 200) rotate(90)"/>
+            <use href="#gleam" transform="translate(354 200) rotate(90)"/>
+          </g>
+          <g transform="rotate(-6 200 200)">
+            <path d="M28 366L230 147L196 195L375 23L164 261L198 206Z" fill="url(#glint)"/>
+            <path d="M66 348L189 202L358 42L209 206Z" fill="#ffd785" opacity=".9"/>
+            <use href="#vs" fill="#321330" stroke="#321330" stroke-width="9" transform="translate(1 7)"/>
+            <use href="#vs" fill="#bd652a" stroke="#ffe7a5" stroke-width="2" transform="translate(0 4)"/>
+            <use href="#vs" fill="url(#metal)" stroke="#fff7cf" stroke-width="2"/>
+            <g class="twinkle"><circle cx="292" cy="121" r="43" fill="url(#sunglow)"/>
+              <use href="#gleam" fill="white" transform="translate(292 121) scale(1.4)"/></g>
+            <use href="#gleam" fill="white" transform="translate(109 255)"/>
+          </g>
+        </svg>
+      </div>
+      <button class="hero-name left" id="name0" data-side="0"></button>
+      <button class="hero-name right" id="name1" data-side="1"></button>
+      <div class="stage-control stepper">
+        <button data-icon="prev" data-stage="-1" aria-label="上一场地"></button>
+        <button data-act="stages" id="stageName" title="选择场地"></button>
+        <button data-icon="next" data-stage="1" aria-label="下一场地"></button>
+      </div>
+      <section id="cards" aria-label="角色列表"></section>
+      <footer>
+        <div class="left-options">
+          <button class="shortcut" data-act="swap" id="switchSide" title="切换选角方 (Tab)"></button>
+          <i class="line"></i>
+          <button class="shortcut" data-act="random"><span data-icon="dice"></span>随机</button>
+        </div>
+        <button data-act="start" id="start" class="start">
+          <span class="shine"></span>
+          <span data-icon="swords"></span><strong>开始对战</strong>
+          <span class="action-arrow" data-icon="double"></span>
+        </button>
+        <div class="right-options" id="rules"></div>
+      </footer>
+    </section>
+
+    <section id="arena" hidden aria-label="对战">
+      <div id="matchSummary" aria-hidden="true"></div>
+      <canvas id="screen" width="1600" height="900" aria-label="横版格斗场"></canvas>
+      <div class="fight-tools">
+        <button class="circle" data-act="pause" data-icon="pause" title="暂停 (Esc)" aria-label="暂停"></button>
+        <button class="circle" data-act="sound" data-icon="sound" title="声音 (M)" aria-label="声音"></button>
+      </div>
+      <div id="training" hidden>
+        <button data-act="reset">重置站位 <kbd>R</kbd></button>
+        <button data-act="guard"></button>
+      </div>
+      <div id="keybar"></div>
+      <div id="touch"></div>
+    </section>
+    <div id="notice" role="status" hidden></div>
+    <dialog id="modal" aria-labelledby="modalTitle"></dialog>
+  </main>
+</body>
+</html>

@@ -1,0 +1,4 @@
+.work/
+发行版/
+node_modules/
+*.log
