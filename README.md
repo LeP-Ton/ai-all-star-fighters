@@ -1,10 +1,15 @@
 # AI 全明星格斗
 
-一款基于十位 AI 拟人设定的横版魔法格斗游戏，适合桌面键盘游玩。人机对战使用本地决策逻辑，不需要模型服务、账号或网络连接。
+**[立即试玩](https://lep-ton.github.io/ai-all-star-fighters/)**　·　[下载离线单文件](https://github.com/LeP-Ton/ai-all-star-fighters/releases/latest/download/AI-All-Star-Fighters.html)　·　[逐帧看招与美术复测](https://lep-ton.github.io/ai-all-star-fighters/docs/会话3-画面复测/复测报告.html)
+
+十位 AI 拟人角色，三座魔法擂台。可以挑战三档电脑对手，和朋友共用键盘对战，也可以进入训练模式逐招练习。电脑对手在本地运行，无需账号或模型服务。
+
+[![GPT 与 Grok 在星穹圣殿对战](docs/对战预览.jpg)](https://lep-ton.github.io/ai-all-star-fighters/)
 
 ## 开始游戏
 
-- 双击 `index.html`，保持 `src/` 与 `assets/` 位于同级目录。也可以直接双击 `发行版/AI全明星格斗.html`，这个文件可以单独拷走。
+- 网页版可直接打开。离线游玩请在[发行页](https://github.com/LeP-Ton/ai-all-star-fighters/releases/latest)下载 `AI-All-Star-Fighters.html`，双击即可启动，无需解压、安装或联网。
+- 使用源码包时，先完整解压，保留 `src/` 和 `assets/`，双击根目录的 `index.html`。
 - 选好模式，点击头像选择角色。按 `Tab` 或点击角色名切换选手，右键点击头像直接指定对手。同一个角色可以同时上场。
 - 点击场地名查看三张地图。齿轮可调整赛制、时间、音乐和震动。回车开始，`H` 查看招式说明，`Esc` 暂停或继续，`F` 全屏，`M` 静音。
 - 第一次玩可以先选训练模式，按 `I` 观看角色必杀，再按 `R` 重置站位。按 `G` 让陪练格挡或静止。训练时能量常满，停止受击后体力自动恢复。

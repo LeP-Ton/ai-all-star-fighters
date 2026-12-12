@@ -10,6 +10,7 @@
 - `assets/` 保存立绘、动作图集与场地。战斗判定使用逻辑坐标，独立于图片尺寸、屏幕分辨率和刷新率。
 - `tests/` 使用 Node.js 内置测试工具。使用支持现代 JavaScript 的浏览器打开 `index.html` 即可运行，无需构建或安装依赖。运行 `node --test` 检查逻辑，交互和画面在浏览器中复核。
 - 运行 `node tools/package.cjs` 可生成 `发行版/AI全明星格斗.html`，该文件内嵌全部资源，方便单文件离线分发。改动源码或美术后需要重新生成发行版，生成物不纳入版本管理。
+- GitHub Pages（静态网页托管）从公开仓库 `LeP-Ton/ai-all-star-fighters` 的 `main` 根目录发布，保留 `.nojekyll` 和相对路径。离线版通过 GitHub Releases（版本发布页）提供，固定附件名为 `AI-All-Star-Fighters.html`。
 
 ## 项目检索方法
 
