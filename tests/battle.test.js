@@ -21,18 +21,22 @@ function random(seed) {
   return () => ((seed = (Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
 }
 
-test('十套图集、立绘和三个场地均在项目内，九个动作没有越界',() => {
+test('十套图集、立绘和三个场地均在项目内，每人三组共二十二个动作没有越界',() => {
   const file = id => readFileSync(join(__dirname,'..','assets',id+'.webp'));
   assert.equal(fighters.length,10);
   assert.equal(stages.length,3);
   for (const s of stages) assert.equal(file(s.id).toString('ascii',8,12),'WEBP');
   for (const f of fighters) {
     assert.equal(file(f.id+'-art').toString('ascii',8,12),'WEBP');
-    const b = file(f.id);
-    assert.equal(b.toString('ascii',12,16),'VP8X');
-    const w = b.readUIntLE(24,3)+1, h = b.readUIntLE(27,3)+1;
-    assert.equal(atlas[f.id].length,9);
-    for(const [x,y,dx,dy] of atlas[f.id]) assert.ok(x>=0 && y>=0 && x+dx<=w && y+dy<=h);
+    assert.equal(atlas[f.id].length,22);
+    for (const offset of [0,9,18]) {
+      const b=file(offset===18 ? f.signature : f.id+(offset?'-action':''));
+      assert.equal(b.toString('ascii',12,16),'VP8X');
+      const w=b.readUIntLE(24,3)+1, h=b.readUIntLE(27,3)+1;
+      for (const [x,y,dx,dy] of atlas[f.id].slice(offset,offset+9)) {
+        assert.ok(x>=0 && y>=0 && x+dx<=w && y+dy<=h && dx>0 && dy>0,f.id);
+      }
+    }
   }
 });
 
@@ -43,7 +47,8 @@ test('十种专属技在合适距离均能造成伤害，并有独立冷却',() 
     kinds.add(f.spell);
     spin(b,85,t => [{skill:t===0 || t===50},{}]);
     assert.ok(b.p[1].hp < MAX_HP,f.name);
-    assert.ok(b.p[0].cooldown > 0 && b.p[0].cooldown < 40,f.name);
+    assert.equal(b.p[0].cooldown,b.p[0].maxCooldown-(b.tick-1),f.name);
+    assert.ok(b.p[0].cooldown>0,f.name);
     if (['twin','fan'].includes(f.spell)) assert.equal(b.p[0].hits,2);
     if (f.spell==='burst') assert.equal(b.p[0].best,3);
   }
@@ -87,7 +92,7 @@ test('反击结界拦截近战，反击方不扣血',() => {
   const b=game({roster:[fighters[0],fighters[5]]});
   spin(b,50,t=>[{light:!t},{skill:!t}]);
   assert.equal(b.p[1].hp,MAX_HP);
-  assert.equal(b.p[0].hp,MAX_HP-Math.round(162*fighters[5].power));
+  assert.equal(b.p[0].hp,MAX_HP-Math.round(140*fighters[5].power));
 });
 
 test('同帧两人都能击中，双倒平局不加分',() => {

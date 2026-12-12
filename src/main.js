@@ -86,7 +86,8 @@ function init() {
       <span class="art"><img draggable="false" alt="" src="${portraits[f.id].src}"></span><span class="label ${hanzi}">${f.name}</span></button>`;
   }).join('');
   for (const s of stages) scenes[s.id] = art(s.id);
-    for (let i = 0; i < 3; i++) sprites['magic'+i] = art('magic'+i);
+  for (let i = 0; i < 3; i++) sprites['magic'+i] = art('magic'+i);
+  sprites.fire = art('fire');
   savePrefs();
   updateSelection();
   buildPads();
@@ -109,10 +110,10 @@ function updateSelection() {
       }
     }
     const name = $('#name' + i);
-    name.innerHTML = `<span class="identity"><b class="flag">${tags[i]}</b><span class="role">${icon(f.emblem)}${f.title}</span></span>
+    name.innerHTML = `<span class="identity"><b class="flag">${tags[i]}</b><span class="role">${icon(f.emblem)}${f.title}</span><span class="spec">${f.type} · ${f.usage}</span></span>
       <strong class="${f.name.length > 7 ? 'long' : f.id === 'wenxin' ? 'chinese' : ''}">${f.name}</strong>`;
     name.setAttribute('aria-pressed', String(i === side));
-    name.title = `点击为${tags[i]}选角 · ${f.type} · ${f.skill}`;
+    name.title = `点击为${tags[i]}选角 · ${f.skill} · ${f.tip}`;
   });
   $$('.card').forEach((card,i) => {
     const a = i === selected[0], b = i === selected[1];
@@ -123,6 +124,11 @@ function updateSelection() {
     card.setAttribute('aria-pressed', String(selected[side] === i));
   });
   $$('[data-mode]').forEach((btn,i) => btn.setAttribute('aria-pressed', String(i === mode)));
+  const backdrop = $('.backdrop');
+  if (backdrop.dataset.stage !== stages[stage].id) {
+    backdrop.dataset.stage = stages[stage].id;
+    backdrop.style.setProperty('--preview', 'url("' + scenes[stages[stage].id].src + '")');
+  }
   $('#stageName').innerHTML = icon('stage') + stages[stage].name;
   $('#switchSide').innerHTML = `${icon('swap')} 切换选手 <b class="${side ? 'right' : 'left'}">${tags[side]}</b><kbd>Tab</kbd>`;
   $('#start strong').textContent = mode === 2 ? '开始训练' : '开始对战';
@@ -159,7 +165,7 @@ function help() {
     const f = fighters[n];
     return `<article class="${i ? 'right' : 'left'}"><h3>${labels()[i]} · ${f.name}　${f.type}</h3>
       <div class="bindings">${layout[i].map((key,j) => `<div>${movesText[j]}<kbd>${key}</kbd></div>`).join('')}</div>
-      <div class="description"><b>${f.skill}</b><p>${f.tip}</p><p><strong>必杀技　</strong>${f.ultimate}</p></div></article>`;
+      <div class="description"><b>${f.skill}</b><p>${f.tip}</p><p><strong>必杀技　</strong>${f.ultimate}</p><p>${f.nova.tip}</p></div></article>`;
   }).join('');
   panel('help', '操作说明', `<div class="instructions">${columns}</div>
     <p class="hint">${mode === 1 ? '2P 可使用主键盘数字或小键盘。两位玩家共用键盘。' : mode === 2 ?
@@ -238,6 +244,20 @@ function input() {
   tapped.clear();
   return binds.map(binding => Object.fromEntries(Object.entries(binding).map(([k,code]) => [k,held.has(code)])));
 }
+const compactScreen = matchMedia('(max-aspect-ratio:3/4)');
+const compactStats = $$('#compactStats div');
+function updateCompactStats() {
+  if (!compactScreen.matches) return;
+  match.p.forEach((p,i) => {
+    const box=compactStats[i];
+    const title=`${p.info.name}　体力 ${p.hp}`;
+    const cooldown=p.cooldown ? `${(Math.ceil(p.cooldown*10/FPS)/10).toFixed(1)} 秒` : '就绪';
+    const status=`能量 ${p.energy}　技能 ${cooldown}`;
+    if (box.firstElementChild.textContent!==title) box.firstElementChild.textContent=title;
+    if (box.lastElementChild.textContent!==status) box.lastElementChild.textContent=status;
+  });
+}
+
 function updateTraining() {
   $('#training [data-act=guard]').innerHTML = `陪练${match.guard ? '格挡' : '静止'} <kbd>G</kbd>`;
 }
@@ -258,9 +278,14 @@ async function start() {
   const roster = selected.map(i => fighters[i]), stageInfo = stages[stage];
   const timer = setTimeout(() => notify('正在准备场地…'), 200);
   try {
-      const assets = [scenes[stageInfo.id], sprites.magic2, ...roster.flatMap(f =>
-        [sprites[f.id], portraits[f.id], sprites['magic'+Math.floor(fighters.indexOf(f)/4)]])];
-      await Promise.all([...new Set(assets)].map(img => img.decode()));
+    // 补帧图集只在首次选中该角色时解码，镜像双方复用同一个资源。
+    for (const f of roster) {
+      sprites[f.id+'-action'] ??= art(f.id+'-action');
+      sprites[f.signature] ??= art(f.signature);
+    }
+    const assets = [scenes[stageInfo.id], sprites.magic2, sprites.fire, ...roster.flatMap(f =>
+      [sprites[f.id], sprites[f.id+'-action'], sprites[f.signature], portraits[f.id], sprites['magic'+Math.floor(fighters.indexOf(f)/4)]])];
+    await Promise.all([...new Set(assets)].map(img => img.decode()));
   } catch {
     notify('素材未能载入，请保留完整的 assets 文件夹。');
     return;
@@ -274,9 +299,9 @@ async function start() {
   view = new BattleView($('#screen'), stageInfo, scenes[stageInfo.id], sprites, portraits, labels(), prefs);
   $('#notice').hidden = $('#select').hidden = true;
   $('#arena').hidden = false;
-    $('#game').style.setProperty('--scene', 'url("' + scenes[stageInfo.id].src + '")');
-    $('#matchSummary').innerHTML = '<strong>✦　' + stageInfo.name + '　✦</strong>' +
-      '<span>' + modes[mode] + (mode === 2 ? '' : '　·　' + (prefs.wins === 2 ? '三局两胜' : '一局定胜')) + '</span>';
+  $('#game').style.setProperty('--scene', 'url("' + scenes[stageInfo.id].src + '")');
+  $('#matchSummary').innerHTML = '<strong>✦　' + stageInfo.name + '　✦</strong>' +
+    '<span>' + modes[mode] + (mode === 2 ? '' : '　·　' + (prefs.wins === 2 ? '三局两胜' : '一局定胜')) + '</span>';
   $('#arena').classList.toggle('duel', mode === 1);
   $('#training').hidden = mode !== 2;
   updateTraining();
@@ -285,6 +310,7 @@ async function start() {
   lastTime = performance.now();
   acc = 0;
   view.draw(match);
+  updateCompactStats();
 }
 
 function home() {
@@ -309,6 +335,7 @@ function frame(now) {
         acc--;
       }
       view.draw(match);
+      updateCompactStats();
       if (match.phase === 'done') results();
     } else if (now - lobbyTime > 32) {
       lobbyTime = now;

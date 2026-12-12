@@ -28,13 +28,13 @@ button > [data-icon] { display: inline-flex; }
 #game, #select, #arena {
   width: 100%; height: 100vh; height: 100dvh; position: relative; overflow: hidden;
 }
-#select { isolation: isolate; background: #101531; }
+#select { isolation: isolate; overflow:clip; background: #101531; }
 .backdrop, .veil, #stars { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .backdrop {
   background:
     radial-gradient(ellipse 24% 44% at 50% 33%, #161445ed 4%, #231b50a8 54%, transparent 90%),
     linear-gradient(to right, #3f3ace54, transparent 46%, #d3377833),
-    url(../assets/sky.webp) center 55% / cover;
+    var(--preview,url(../assets/sky.webp)) center 55% / cover;
 }
 .figure {
   position: absolute; width: 47%; top: 35%; pointer-events: none;
@@ -113,6 +113,11 @@ nav button[aria-pressed="true"] i {
 .hero-name .role {
   display: inline-flex; gap: .43rem; align-items: center; color: white;
 }
+.hero-name .spec {
+  font-size: 1.03em; color:#fdf4d9; letter-spacing:.05em; line-height:1;
+  border-inline-start:1px solid #ffe8c595; padding-inline-start:.72em;
+}
+.hero-name.right .spec { border-inline:0 1px solid #ffe8c595; padding-inline:0 .72em; }
 .hero-name .icon { color: var(--side); filter: drop-shadow(0 0 .32rem var(--glow)); }
 .flag {
   font: 900 italic 1.2rem/1.55 Arial,sans-serif; letter-spacing: .015em; position: relative; isolation: isolate;
@@ -469,6 +474,60 @@ dialog.result { padding-top: 1.8rem; }
   .pad button { height: 14rem; font-size: 3.25rem; }
   .fight-tools { bottom: 110%; gap: 4rem; }
   .fight-tools .circle { width: 8rem; height: 8rem; font-size: 3.2rem; }
+}
+/* 小画布保持必要按钮和文字的可读尺寸。 */
+#training { top:20.5%; }
+#training button { min-height:clamp(26px,3.2rem,48px); font-size:clamp(12px,1.12rem,24px); }
+.fight-tools .circle { min-height:30px; min-width:30px; font-size:max(13px,1.25rem); }
+@media (max-width:1050px) and (min-aspect-ratio:6/5) {
+  .hero-name .identity { font-size:max(11px,1.22rem); gap:.56rem; }
+  .hero-name .spec { font-size:1em; }
+  .keyset { font-size:clamp(9px,1.21vw,13px); gap:.8rem; }
+  .card .label { font-size:1.32rem; }
+  .card .label.hanzi { font-size:1.23rem; }
+  .fight-tools { bottom:1.3%; }
+  .tools .circle { min-height:26px; min-width:26px; }
+}
+@media (max-aspect-ratio:6/5) {
+  .hero-name .identity { flex-wrap:wrap; max-width:35vw; }
+  .hero-name .spec { font-size:max(10px,1.6rem); }
+  .hero-name .role { display:none; }
+  .hero-name .spec,.hero-name.right .spec { border:0; padding:0; }
+  .fight-tools .circle { min-height:23px; min-width:23px; }
+}
+@media (max-width:550px) {
+  #training { top:calc(100% + 65px); }
+  #training button { min-height:31px; padding:4px 10px; }
+  #training kbd { display:none; }
+  .keyset { font-size:10px; gap:7px; }
+}
+@media (max-width:550px) and (pointer:coarse), (max-width:550px) and (min-aspect-ratio:6/5) {
+  #training { top:20%; }
+  #training button { min-height:20px; font-size:10px; padding:2px 6px; }
+}
+@media (max-width:690px) and (min-aspect-ratio:6/5) {
+  .hero-name .role { display:none; }
+  .keyset { gap:3px; font-size:1.28vw; }
+}
+@media (orientation:portrait) and (pointer:coarse) {
+  .fight-tools .circle { font-size:3.2rem; }
+}
+#compactStats { display:none; }
+@media (max-aspect-ratio:3/4) {
+  #compactStats {
+    display:flex; justify-content:space-between; position:absolute; left:3%; bottom:calc(100% + 12px);
+    width:94%; color:#f5f6ff; font-size:clamp(11px,2.94vw,17px); line-height:1.65;
+    text-shadow:0 1px 4px #020525; font-variant-numeric:tabular-nums;
+  }
+  #compactStats div { display:grid; padding-inline:2vw; border-left:3px solid #65e5ff; }
+  #compactStats strong { font-size:1.15em; color:#92ecff; }
+  #compactStats div + div { text-align:right; border:0; border-right:3px solid #ff7398; }
+  #compactStats div + div strong { color:#ff9eb9; }
+  #matchSummary { bottom:calc(100% + max(64px,14vw)); height:18vw; }
+}
+@media (max-aspect-ratio:3/4) and (pointer:coarse) {
+  .fight-tools { bottom:calc(100% + max(65px,14vw)); }
+  #matchSummary { bottom:calc(100% + max(102px,23vw)); }
 }
 @media (prefers-reduced-motion:reduce) {
   *, *::after { transition: none !important; animation: none !important; }

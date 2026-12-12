@@ -54,7 +54,7 @@ class MeasuredBattle extends Battle {
 
   projectile(s,hits) {
     super.projectile(s,hits);
-    // 火柱在第一帧碰撞后立即消失，绘制阶段将看不到有高度的柱体。
+    // 仅统计判定体的移除。火柱画面独立播放，需另用绘制器验证。
     if (s.kind === 'pillar' && s.age === 1) {
       this.log[s.owner].pillars++;
       if (!s.life) this.log[s.owner].instantPillars++;
@@ -124,12 +124,10 @@ class MeasuredBattle extends Battle {
   }
 }
 
-// 控制实验仅让电脑在发现危险时照常格挡。主动出招、结界及其伤害不变。
-// 原决策里 trap 与 counter 的主动施法距离条件相同，替换只对本次决策可见。
+// 对照组只取消危险分支的自动反击，保留普通格挡和主动施法的原始决策。
 class GuardControl extends MeasuredBattle {
   think(cpu,rival) {
-    if (cpu.info.spell !== 'counter') return super.think(cpu,rival);
-    return super.think({...cpu,info:{...cpu.info,spell:'trap'}},rival);
+    return super.think(cpu,rival,false);
   }
 }
 
@@ -142,7 +140,7 @@ function distribution(arr) {
   return [.1,.5,.9].map(q=>+(arr[Math.floor((arr.length-1)*q)]/FPS).toFixed(2));
 }
 
-function league(level, count, roster = fighters, Engine = MeasuredBattle, only = -1) {
+function league(level, count, roster = fighters, Engine = MeasuredBattle, only = -1, seedOffset = 0) {
   const rows = roster.map(blank);
   const pairs = roster.map(()=>roster.map(()=>({n:0,wins:0,draws:0})));
   const waves = [0,1,2].map(()=>roster.map(()=>0));
@@ -152,7 +150,7 @@ function league(level, count, roster = fighters, Engine = MeasuredBattle, only =
     if (only !== -1 && i !== only && j !== only) continue;
     for (let r=0;r<count*2;r++) {
       const pair = r%2 ? [j,i] : [i,j];
-      const seed = 1729+level*10000000+(10*i+j)*10000+r;
+      const seed = seedOffset+1729+level*10000000+(10*i+j)*10000+r;
       const b = new Engine({roster:pair.map(k=>roster[k]),level,seed});
       times.push(b.play());
       ticks.push(b.tick);
@@ -266,6 +264,10 @@ if (require.main === module) {
   const level = Number(process.argv[2]);
   if (![0,1,2].includes(level)) throw Error('请传入难度编号 0、1 或 2');
   const quick = process.argv.includes('--quick');
-  process.stdout.write(JSON.stringify(run(level,quick ? 3 : 120,quick ? 1 : 12))+'\n');
+  // 调整数值后，用没有参与试调的随机流复核排名，独立于历史对照。
+  const result = process.argv.includes('--holdout')
+    ? league(level,quick?3:120,fighters,MeasuredBattle,-1,90000000)
+    : run(level,quick?3:120,quick?1:12);
+  process.stdout.write(JSON.stringify(result)+'\n');
 }
 module.exports = { MeasuredBattle, random, scripts, league, probes, mirrorCheck, powerTrials };

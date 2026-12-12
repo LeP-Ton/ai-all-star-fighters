@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 全明星格斗 · 动作与平衡复测</title>
+<link rel="stylesheet" href="review.css">
+</head>
+<body>
+<nav><b>AI 全明星格斗　/　会话 3</b>
+<div><a href="#motion">逐帧看招</a><a href="#compare">前后对比</a><a href="#art">美术建议</a><a href="#balance">对战数据</a><a href="#method">复测方法</a></div></nav>
+<main>
+<header>
+<div class="eyebrow">2026.12.12　 /　10 位角色　·　3 个场地　·　104,760 局</div>
+<h1>先读懂动作，再看见特效</h1>
+<p>普通档的角色胜率从 36.9%–67.5% 收窄至 <strong>47.1%–51.9%</strong>。这次补了 130 张角色原画。现在能从姿势分辨重击和格挡，十位角色也有了各自的施法动作。最值得继续打磨的是两张原画之间的动作，以及角色在场地里受光、落脚和出手的方式。</p>
+</header>
+<section id="motion" class="studio" aria-label="逐帧查看实战动作">
+<div class="controls">
+<label>角色<select id="actor"></select></label>
+<label>动作<select id="move">
+<option value="ult">必杀</option><option value="skill">专属技</option><option value="heavy">重击</option>
+<option value="run">行进与跳踢</option><option value="dual">同时必杀</option><option value="wall">墙角镜像</option>
+</select></label>
+<label>场地<select id="stage"></select></label>
+</div>
+<canvas id="film" width="1600" height="900" aria-label="使用游戏引擎重放的实战画面"></canvas>
+<fieldset id="transport" aria-label="回放控制" disabled>
+<div class="line"><output id="timing"></output><span id="readout" role="status">正在准备画面…</span></div>
+<input id="timebar" type="range" value="0" min="0" max="152" aria-label="跳转到指定帧">
+<div class="controls"><button id="play">播放</button><button id="rewind">从头播放</button><button id="back">上一帧</button><button id="forward">下一帧</button>
+<select id="speed" aria-label="播放速度"><option value="0.25">¼ 倍速</option><option selected value="0.5">½ 倍速</option><option value="1">原速</option></select></div>
+</fieldset>
+<p id="caption"></p>
+<small>可拖动进度条。第 0 帧为第一次输入后的画面。帧数含特写和命中停顿，攻击判定按招式自身的计时推进。这里调用本地源码，更新游戏后会随之变化。下面七张图为本次存档，点击可看原图。</small>
+</section>
+<section id="compare">
+<h2><span>01</span>同样的输入，画面改变了什么</h2>
+<div class="tabs"><button data-shot="pillar">火柱命中</button><button data-shot="poses">格挡与重击</button><button data-shot="mirror">墙角镜像</button><button data-shot="dual">同时必杀</button></div>
+<div class="comparisons">
+<figure><figcaption>优化前　·　会话 2</figcaption><a><img id="previous" alt="优化前"></a></figure>
+<figure><figcaption>复测　·　会话 3</figcaption><a><img id="current" alt="复测"></a></figure>
+</div>
+<p id="observation"></p>
+<p class="note">新版 19,993 次生效的火柱中，17,931 次在首个有效帧就接触目标。这一数值反映判定体消失的时机。动画独立播放后，玩家仍能看清火焰的上升和消散。</p>
+</section>
+<section id="art">
+<h2><span>02</span>怎样把美术推进到更高品质</h2>
+<p>建议先把 Qwen 对 Claude 做成一段 8 秒的完整示范，覆盖跑近、格挡、挥扇、火柱、击退、落地和收势。两人的冷暖色、宽袖与长裙、扇与书，能同时暴露造型、节奏和受光问题。先在这段中确定标准，再扩到其余八人。</p>
+<div class="path">
+<div><h3>第一优先　让角色始终像自己</h3><p>看 Qwen 跑动时的手，再看她的施法。扇子在待机与施法可见，迈步时突然消失。文心的笔和 Claude 的书也缺少取出、收回的过程。</p></div>
+<div>先为每人画正侧背设定、握持手、道具开合与头部比例表。画出道具在动作之间的连续轨迹，把扇面转到身后或明确表现收扇。以眼线、肩宽、支撑脚和衣饰锚点对齐原画。<b>统一核对耳饰、袖口、角、发梢、鞋跟和左右手，避免动作之间换手或变装。</b>
+<span class="check">建议验收　无意外道具消失。固定支撑阶段，在去除镜头位移后的 1600 × 900 画面上，脚底漂移控制在 3 像素以内。</span></div>
+</div>
+<div class="path">
+<div><h3>第二优先　让发力有前因后果</h3><p>当前每人有 22 个姿势，待机仍是一张。四步循环中两次抬膝相似。十人的飞踢、重击和落地剪影也太接近。</p></div>
+<div>先画黑色剪影，再决定衣纹。Qwen 用袖摆带动旋转，Claude 以翻书与抬手组织节拍，Grok 以低重心短步突进。重击按蹬地、转髋、转肩、接触、回弹安排关键姿势，头发、尾巴和裙摆晚一至三帧收住。
+<b>先试画 6–8 张待机、8 张完整步态与每个主力招式 8–12 张原画。出手可快，准备与收势要给眼睛留下时间。</b>
+<span class="check">建议验收　关闭特效、打乱角色与动作，邀请玩家只看出招前段，区分格挡、重击和专属技。先以 90% 的辨认率为目标。</span></div>
+</div>
+<div class="path">
+<div><h3>第三优先　把光留在接触处</h3><p>火焰和召唤物有清楚的形状，但火柱旁的脸、袖边和地板缺少同步的暖光。三处场地仍以单张背景为主。</p></div>
+<div>拆出天空、建筑、栏杆、地板和近景，按景深分别移动。按舞台设计环境色，给角色分出头发、皮肤、衣料的受光遮罩。火焰先照亮近侧轮廓，光随距离和燃烧阶段变弱。让场地保留暗部，压低交战高度上的高频纹理。
+<b>召唤兽需有蓄势、冲出、消散的独立原画。以手和碰撞点连成的方向组织特效，减少整张召唤图平移和通用光圈。</b>
+<span class="check">建议验收　转成灰度并缩至 844 × 390，检查三个场地的手、受击侧、脚底和退路。强光期间仍能指出命中点和双方位置。</span></div>
+</div>
+<div class="path">
+<div><h3>第四优先　让镜像和小屏同样清楚</h3><p>墙角的黑衣 GLM 仍会叠成一团，二号的全图染色也会影响肤色。竖屏增加了独立状态行，战斗人物仍受横版比例限制。</p></div>
+<div>制作仅替换服装和饰品的第二套配色，保持皮肤与眼睛色彩。给人物前后关系留一条暗边。小屏优先保住体力、技能图标与落点，把低频说明移出画布。
+<span class="check">建议验收　交换左右，让两名玩家实测十组同角色对局。分别记录玩家误认、遮挡和漏读冷却的时刻，同时在目标设备检查帧时间。</span></div>
+</div>
+<details><summary>十人基础动作对照</summary><p>从左到右为待机、三个新增步态、蓄力、踏入、收招、落地、飞踢和倒地。纵向比较同一列，可看到动作轮廓的重复。</p><a href="animation.jpg"><img src="animation.jpg" alt="十人基础动作对照" loading="lazy"></a></details>
+<details><summary>十人施法原画</summary><p>每位角色四格，起势、蓄势、释放、收势。上下顺序与选角列表一致，每行两位。</p><a href="signature.jpg"><img src="signature.jpg" alt="十人施法原画" loading="lazy"></a></details>
+<details><summary>三处场地的十人必杀</summary><p>从左至右逐行查看，观察人物、召唤物、弹道和命中闪光的明暗次序。</p><a href="supers.jpg"><img src="supers.jpg" alt="三处场地的十人必杀" loading="lazy"></a></details>
+</section>
+<section id="balance">
+<div class="line"><h2><span>03</span>调整后的优势对局</h2>
+<div class="tabs"><button data-level="0">简单</button><button data-level="1">普通</button><button data-level="2">困难</button></div></div>
+<p>每档 45 组对手，各 240 局，左右各半。每位角色每档 2,160 局。原版与新版沿用相同起始种子，独立复核采用另一批种子。胜率为胜场除以总局数，含平局。</p>
+<div class="scroll"><table aria-label="角色胜率"><thead><tr><th>角色</th><th>原版</th><th>新版</th><th>独立复核</th><th>新版三轮　·　每轮每人 720 局</th></tr></thead><tbody id="levels"></tbody></table></div>
+<p id="metrics"></p><p id="control"></p>
+<div class="columns">
+<article><h3>逐对手胜率<label>使用<select id="against"></select></label></h3>
+<div class="scroll"><table aria-label="逐对手胜率"><thead><tr><th>对手</th><th>原版</th><th>新版</th><th>独立复核</th></tr></thead><tbody id="pairs"></tbody></table></div>
+<small>每格 240 局，分数接近时先看独立复核是否同向。</small></article>
+<article><h3>固定输入对电脑的胜率</h3>
+<div class="scroll"><table aria-label="固定输入测试"><thead><tr><th>输入方式</th><th>原版</th><th>新版</th></tr></thead><tbody id="strategies"></tbody></table></div>
+<small>每档每种策略 1,080 局。前两行均为固定节奏的轻击。额外的控制试验不计入角色胜率。</small>
+<p class="note">普通档追身轻击胜率仍为 64.9%。困难档的追身重击只有 0.2%，简单档同一脚本为 96.9%。难度之间仍有断层，建议用真人初玩和熟练组检验防守反应。</p></article>
+</div>
+<p class="note">普通档 Grok 对 Claude 两批胜率为 58.8% 和 61.3%。困难档的文心一言对 GPT 为 66.3% 和 60.8%，GLM 对 DeepSeek 为 60.4% 和 65.0%。优先检查这些组合在远距起手、墙角反击时的差异。单个角色的总胜率无法代替具体对阵。</p>
+</section>
+<section id="method">
+<h2><span>04</span>计算口径和验证边界</h2>
+<ol>
+<li>主样本 32,400 局与独立复核 32,400 局，均使用本版实际战斗逻辑。每组每档分三轮，每轮 80 局。另有固定输入 16,200 局，基础伤害倍率设为 1 的对照 10,800 局，GLM 反击决策对照 6,480 局和沿用上次参数的逐人试调 6,480 局。共 104,760 局。控制实验与基准共享部分种子，不能全部当作独立样本。</li>
+<li>额外交换左右重放 1,620 组，随机序列跟随角色。三组历史偏差均已回归，所有组的胜者、双方体力、结束时间一致。这组重放单列。最终版重复执行两批评测，六份汇总与存档逐项一致，重复运行未计入总数。</li>
+<li>从可操作帧开始，每秒 60 次更新，单局限时 60 秒。局长包含命中停顿和必杀特写，不含开场与结算。首个必杀特写保留 49 帧，同一角色本局重复施放缩至 23 帧。反击窗口、近战伤害和必杀参数同时影响真人对战。</li>
+<li>以上数值反映当前本地电脑策略。各项美术验收标准是后续制作目标。尚未进行双人盲测、触屏真机评估或不同设备的帧时间与输入延迟测试。</li>
+</ol>
+<p>在项目根目录运行 <code>node tools/simulate.cjs 1</code>，更换为 0、2 对应简单与困难。追加 <code>--holdout</code> 使用独立种子。保留项目的 <code>src</code>、<code>assets</code> 和两次评测目录，离线打开本页即可复查。</p>
+</section>
+<footer class="line"><a href="../../index.html">打开本地游戏</a><a href="../会话2-模拟评测/评测报告.html">上次评测</a><a href="data.js">本次数据快照</a><a href="#motion">回到逐帧查看 ↑</a></footer>
+</main>
+<script src="../../src/roster.js"></script>
+<script src="../../src/atlas.js"></script>
+<script src="../../src/battle.js"></script>
+<script src="../../src/render.js"></script>
+<script src="../会话2-模拟评测/data.js"></script>
+<script src="data.js"></script>
+<script src="review.js"></script>
+</body>
+</html>

@@ -17,14 +17,18 @@ const moves = {
   ult: { start: 9, length: 52 }
 };
 
+// 在双方翻转后仍用同一精度比较边界，避免浮点尾差改变首个命中帧。
+const within = (distance, limit) => Math.abs(distance) < limit - 1e-7;
+
 function createFighter(info, side, training) {
   return {
     info, side, x: side ? 1170 : 430, y: 0, vx: 0, vy: 0, dir: side ? -1 : 1,
     hp: MAX_HP, trail: MAX_HP, energy: training ? 100 : 25, cooldown: 0, dashCd: 0,
+    maxCooldown: info.spell==='counter'?123:info.spell==='dash'?112:106,
     move: '', age: 0, landed: false, idle: 0, walk: 0, guarding: false, guardAge: 0,
     guardStun: 0, stun: 0, immune: 0, flash: 0, counter: false, airUsed: false,
     buffer: '', bufferTime: 0, combo: 0, comboDamage: 0, comboTime: 0, recent: 0,
-    hits: 0, best: 0, lastPress: {}, drift: 0
+    hits: 0, best: 0, landing: 0, casts: 0, stride: 0, lastPress: {}, drift: 0
   };
 }
 
@@ -43,6 +47,8 @@ class Battle {
     this.phase = this.mode === 2 ? 'fight' : 'intro';
     this.time = this.seconds * FPS;
     this.tick = this.freeze = this.cinema = this.age = 0;
+    this.casters = [];
+    this.cinemaLength = 0;
     this.winner = -1;
     this.shots = [];
     this.bot = { next: 0, intent: {}, hold: 0, recover: 0 };
@@ -54,8 +60,25 @@ class Battle {
   }
 
   // 电脑定时作决策，只读取已经开始的动作及在途法术，难度影响反应间隔与防守概率。
-  think(cpu, rival) {
+  think(cpu, rival, allowCounter = true) {
     const b = this.bot;
+    // 三连结束后才尝试在空隙防守，避免电脑在受击硬直时提前浪费决策。
+    if (cpu.stun === 1 && rival.combo > 1 && this.level && rival.move !== 'ult' &&
+        Math.abs(rival.x-cpu.x) < 310 && this.rng() < [0,.65,.62][this.level]) {
+      // 硬直解除后仍有短暂脱离时间，防住下一次压制再找空隙反打。
+      b.next = b.hold = 6;
+      b.intent = { guard:true };
+      b.recover = 0;
+      return b.intent;
+    }
+    // 电脑识别已经露出的重复起手。只对已经看过的套路尝试拆招。
+    if (rival.repetitions>=2 && rival.age===2 &&
+        rival.move==='light' && !cpu.stun && !cpu.move && Math.abs(cpu.x-rival.x)<238 && this.rng()<[.23,.45,.49][this.level]) {
+      b.recover = 0;
+      b.next = b.hold = 8;
+      b.intent = {guard:true};
+      return b.intent;
+    }
     if (b.next-- > 0) return b.hold-- > 0 ? b.intent : {};
     const level = this.level, rand = this.rng;
     const dx = rival.x - cpu.x, d = Math.abs(dx);
@@ -63,7 +86,8 @@ class Battle {
     const back = dx < 0 ? 'right' : 'left';
     // 给普通和入门玩家留出脱离墙角的机会。困难级别仍允许连续压制。
     if (this.tick < b.recover) return d < 270 ? { [back]: true } : {};
-    const nearShot = this.shots.some(s => s.owner !== cpu.side && Math.abs(s.x - cpu.x) < 270);
+    const nearShot = this.shots.some(s => s.owner !== cpu.side && !s.used && s.delay < 12 &&
+      within(s.x - cpu.x, s.kind === 'pillar' ? 152 : 255));
     const danger = nearShot || (d < 275 && rival.move && rival.move !== 'dash');
     const decide = (intent, hold = 1) => {
       b.intent = intent;
@@ -71,15 +95,22 @@ class Battle {
       b.next = Math.floor([19, 11, 6][level] + rand() * [23, 13, 8][level]);
       return intent;
     };
-    if (danger && rand() < [.22, .55, .82][level]) {
-      if (nearShot && rand() < .33) return decide({ jump: true, [forward]: true }, 20);
-      if (cpu.info.spell === 'counter' && !cpu.cooldown) return decide({ skill: true });
+    if (level>0 && !cpu.move && !cpu.guardStun && !cpu.stun && rival.repetitions>=2 &&
+        d < 217 && (rival.move==='finish' && rival.age>=14 || rival.move==='light' && rival.age>=9) && rand() < [.05,.38,.55][level]) {
+      return decide({light:true});
+    }
+    const repeat = rival.repetitions >= 2 && d < 270;
+    const reaction = [.31, .53, .68][level] + (repeat ? [.08,.18,.10][level] : 0);
+    if (danger && rand() < reaction) {
+      if (nearShot && rand() < .29) return decide({ jump: true, [forward]: true }, 20);
+      if (allowCounter && cpu.info.spell === 'counter' && !cpu.cooldown && rand() < [.38,.15,.07][level]) return decide({ skill: true });
       return decide({ guard: true }, 19);
     }
     if (cpu.energy >= 100 && rand() < .68 && d < 800) return decide({ ult: true });
-    if (rand() < [.24, .09, .025][level]) return decide({});
+    if (rand() < [.21, .09, .04][level]) return decide({});
     if (cpu.y && d < 240) return decide({ light: true });
     if (d > 205) {
+      if (cpu.info.spell==='trap' && d < 440 && !cpu.cooldown && rand()<[.58,.35,0][level]) return decide({skill:true});
       if (!cpu.cooldown && (d < 720 || !['dash','trap','moon','counter'].includes(cpu.info.spell)) && rand() < .37)
         return decide({ skill: true });
       if (!cpu.dashCd && d > 395 && rand() < .29) return decide({ dash: true, [forward]: true }, 9);
@@ -95,6 +126,7 @@ class Battle {
     this.events = [];
     if (this.phase === 'done') return;
     if (this.cinema) { this.cinema--; return; }
+    if (this.casters.length) this.casters = [];
     if (this.freeze) {
       // 顿帧时也接收连招输入，避免吞掉玩家在命中瞬间按下的键。
       for (const p of this.p) if (!p.side || this.mode === 1) this.buffer(p, inputs[p.side] || {});
@@ -211,6 +243,10 @@ class Battle {
   }
 
   startMove(p, key, dx) {
+    if (['light','heavy','skill','air'].includes(key)) {
+      p.repetitions = p.lastAttack === key ? p.repetitions+1 : 1;
+      p.lastAttack = key;
+    }
     p.age = 0; p.move = key; p.landed = false; p.counter = false;
     if (key === 'dash') {
       p.dashDir = dx || p.dir;
@@ -218,13 +254,15 @@ class Battle {
     }
     if (key === 'air') p.airUsed = true;
     if (key === 'skill') {
-      p.cooldown = 106;
+      p.cooldown = p.maxCooldown;
       if (p.info.spell === 'counter') p.counter = true;
-      if (p.info.spell === 'dash') p.immune = 12;
+      if (p.info.spell === 'dash') p.immune = 10;
     }
     if (key === 'ult') {
       p.energy = 0; p.immune = 26;
-      this.caster = p.side; this.cinema = 49;
+      // 同一逻辑帧先收集双方，再让绘制器决定单人特写或双人对切。
+      this.casters.push(p.side);
+      this.cinemaLength = this.cinema = Math.max(this.cinema,p.casts++ ? 23 : 49);
     }
     this.event(key === 'dash' || key === 'ult' || key === 'skill' ? key : 'swing', p);
   }
@@ -235,7 +273,10 @@ class Battle {
     const flying = p.y > 0;
     p.y = Math.max(0, p.y + p.vy);
     p.vy = p.y ? p.vy - 1.18 : 0;
+    if (p.landing) p.landing--;
+    if (!p.move && p.walk && !p.y) p.stride += Math.abs(p.walk);
     if (flying && !p.y) {
+      p.landing = 5;
       p.airUsed = false;
       if (p.move === 'air') p.move = '';
       this.event('land', p);
@@ -260,7 +301,7 @@ class Battle {
     if (!m.damage || p.age < m.start || p.age > m.end || p.landed) return;
     const d = (target.x - p.x) * p.dir;
     if (p.age === m.start) this.event('arc', p, { heavy: m.damage > 70 });
-    if (d > -18 && d < m.reach && Math.abs(target.y - p.y + (p.move === 'air' ? 54 : 0)) < 190 && !target.immune) {
+    if (d > -18 && within(d,m.reach) && Math.abs(target.y - p.y + (p.move === 'air' ? 54 : 0)) < 190 && !target.immune) {
       p.landed = true;
       hits.push([p, target, m]);
     }
@@ -278,43 +319,48 @@ class Battle {
     const kind = p.info.spell, t = p.age, dir = p.dir;
     if (p.move === 'ult') {
       if (t === 9) {
-        for (let i = 0; i < 5; i++) {
-          this.shoot(p, 'nova', { x: p.x, y: 186, radius: 178, vx: dir * 41, delay: 5 * i, wave: i,
-            damage: i === 4 ? 140 : 50, push: i === 4 ? 28 : 2, stun: 22, lift: i === 4 ? 12 : 0, life: 42 });
+        const {speed,radius,gap,push,lift,hits:beats} = p.info.nova;
+        for (let i=0;i<beats.length;i++) {
+          const last = i===beats.length-1;
+          const stun = last ? (kind==='trap' ? 37 : kind==='counter' ? 29 : 22) : 19;
+          this.shoot(p,'nova',{ x:p.x, y:186, radius, vx:dir*speed, delay:gap*i, wave:i,
+            damage:beats[i], push:last ? push : 2, stun, lift:last ? lift : 0, life:48,
+            energy:Math.round(32*(i+1)/beats.length)-Math.round(32*i/beats.length) });
         }
       }
       return;
     }
     if (kind === 'dash') {
-      if (t >= 6 && t <= 21 && !p.landed && Math.abs(p.x - target.x) < 217 && target.y < 180 && !target.immune) {
-        hits.push([p, target, { damage: 125, push: 22, lift: 6, stun: 25 }]);
+      if (t >= 6 && t <= 21 && !p.landed && within(p.x-target.x,217) && target.y < 180 && !target.immune) {
+        hits.push([p, target, { damage: 118, push: 17, lift: 6, stun: 25 }]);
         p.landed = true;
       }
       return;
     }
     if (kind === 'counter') {
-      if (t === 26) { p.counter = false; this.shoot(p, kind, { damage: 73, vx: dir * 17 }); }
+      if (t === 17) p.counter = false;
+      if (t === 23) this.shoot(p, kind, { damage: 91, vx: dir * 17 });
       return;
     }
     if (t !== moves.skill.start) return;
     switch (kind) {
       case 'pillar':
-        this.shoot(p, kind, { x: target.x, y: 140, vx: 0, radius: 95, damage: 123, delay: 21, life: 16, lift: 14 }); break;
+        this.shoot(p, kind, { x: target.x, y: 140, vx: 0, radius: 95, damage: 128, delay: 21, life: 16, lift: 14 }); break;
       case 'twin':
         this.shoot(p, kind, { vx: dir * 13, damage: 63, push: 6 });
         this.shoot(p, kind, { vx: dir * 17, y: 163, delay: 15, damage: 67 }); break;
       case 'wave':
-        this.shoot(p, kind, { vx: dir * 11, y: 72, radius: 85, push: 30, damage: 117 }); break;
+        this.shoot(p, kind, { vx: dir * 12, y: 72, radius: 85, push: 30, damage: 117 }); break;
       case 'fan':
-        this.shoot(p, kind, { vx: dir * 19, life: 62, radius: 54, damage: 69, push: 6 }); break;
+        this.shoot(p, kind, { vx: dir * 19, life: 62, radius: 54, damage: 64, push: 6 }); break;
       case 'moon':
-        this.shoot(p, kind, { y: 80, vy: 9, vx: dir * 7, radius: 108, damage: 126, lift: 19, push: 6 }); break;
+        this.shoot(p, kind, { y: 80, vy: 9, vx: dir * 7, radius: 108, damage: 127, lift: 19, push: 6 }); break;
       case 'trap':
         this.shots = this.shots.filter(s => s.owner !== p.side || s.kind !== kind);
-        this.shoot(p, kind, { vx: 0, x: clamp(p.x + dir * 240, 100, 1500), y: 55, radius: 75, delay: 10, life: 170, stun: 42, damage: 107, push: 1 }); break;
+        this.shoot(p, kind, { vx: 0, x: clamp(p.x + dir * 240, 100, 1500), y: 55, radius: 75, delay: 10, life: 170, stun: 36, damage: 101, push: 1 }); break;
       case 'burst':
         for (let i = 0; i < 3; i++) this.shoot(p, kind, { delay: i * 7, vx: dir * 19, radius: 27, damage: 44, push: i === 2 ? 13 : 3 }); break;
-      default: this.shoot(p, kind, { vx: dir * 21, damage: 110, radius: 53 });
+      default: this.shoot(p, kind, { vx: dir * 24, damage: 115, radius: 64 });
     }
   }
 
@@ -330,7 +376,7 @@ class Battle {
     if (s.x < -190 || s.x > 1790 || s.y > 740) s.life = 0;
     if (s.used || target.immune) return;
     const vertical = s.kind === 'pillar' ? 290 : s.radius + 103;
-    if (Math.abs(s.x - target.x) < s.radius + 53 && Math.abs(s.y - target.y - 119) < vertical) {
+    if (within(s.x - target.x,s.radius+53) && within(s.y-target.y-119,vertical)) {
       hits.push([p, target, s]);
       if (s.kind === 'fan') s.used = true;
       else s.life = 0;
@@ -342,9 +388,9 @@ class Battle {
     if (target.counter) {
       target.counter = false;
       target.move = '';
-      target.immune = 25;
-      this.event('parry', target);
-      this.shoot(target, 'counter', { vx: target.dir * 32, radius: 78, damage: 162, lift: 10 });
+      target.immune = 16;
+      this.event('parry',target,{ x:target.x+target.dir*62,y:target.y+154,counter:true });
+      this.shoot(target, 'counter', { vx: target.dir * 32, radius: 78, damage: 140, lift: 10 });
       this.freeze = 7;
       return;
     }
@@ -353,7 +399,9 @@ class Battle {
     const perfect = guarded && target.guardAge <= 5;
     const heavy = strike.damage > 70;
     const superHit = strike.kind === 'nova';
-    const damage = Math.round(strike.damage * p.info.power * (guarded ? (perfect ? 0 : .15) : 1));
+    const melee = strike === moves.light || strike === moves.follow || strike === moves.finish || strike === moves.air;
+    const strength = p.info.power * (melee ? p.info.melee : 1);
+    const damage = Math.round(strike.damage * strength * (guarded ? (perfect ? 0 : .15) : 1));
     target.hp = Math.max(guarded ? 1 : 0, target.hp - damage);
     target.recent = 115;
     target.vx = dir * strike.push * (guarded ? .34 : 1);
@@ -376,10 +424,14 @@ class Battle {
       if (strike.lift) target.vy = strike.lift;
     }
     if (!superHit) p.energy = Math.min(100, p.energy + (guarded ? 4 : heavy ? 18 : 11));
-    target.energy = Math.min(100, target.energy + (perfect ? 13 : guarded ? 3 : 9));
+    target.energy = Math.min(100, target.energy + (perfect ? 13 : guarded ? 3 : strike.energy ?? 9));
     this.freeze = Math.max(this.freeze, guarded ? 3 : heavy ? 7 : 4);
+    // 命中火花只影响表现，近身时随伸出的手脚落在敌方轮廓附近。
+    const physical = melee || strike===moves.heavy;
+    const offset = physical ? clamp(Math.abs(target.x-p.x)-136,0,65) : strike.kind==='pillar'?0:46;
+    const height = physical ? (strike===moves.air?149:177) : 134;
     this.event(guarded ? perfect ? 'parry' : 'block' : 'hit', p,
-      { x: target.x - dir * 56, y: target.y + 125, heavy, damage, superHit, dir });
+      { x:target.x-dir*offset, y:target.y+height, heavy, damage, superHit, dir, defender:target.side });
   }
 }
 
