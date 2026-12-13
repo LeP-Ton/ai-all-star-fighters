@@ -6,15 +6,16 @@
   <meta name="theme-color" content="#090b1d">
   <title>千风与绯焰 · Qwen 对 Claude ｜ AI 全明星格斗</title>
   <link rel="icon" href="../../assets/star.svg">
-  <link rel="stylesheet" href="theater.css">
+  <link rel="preload" href="poster.webp" as="image">
+  <link rel="stylesheet" href="theater.css?v=2">
   <script defer src="../../src/roster.js?v=5"></script>
   <script defer src="../../src/atlas.js?v=5"></script>
   <script defer src="../../src/battle.js?v=5"></script>
   <script defer src="../../src/motion.js?v=5"></script>
   <script defer src="../../src/lighting.js?v=5"></script>
   <script defer src="../../src/render.js?v=5"></script>
-  <script defer src="rehearsal.js"></script>
-  <script defer src="player.js"></script>
+  <script defer src="rehearsal.js?v=2"></script>
+  <script defer src="player.js?v=2"></script>
 </head>
 <body>
 <main>
@@ -26,7 +27,7 @@
   </header>
   <section class="cinema" aria-label="战斗回放">
     <canvas width="1600" height="900" id="screen" aria-label="Qwen 与 Claude 的实机对战演示"></canvas>
-    <div id="loading" role="status">正在载入原画…</div>
+    <button id="loading" disabled aria-live="polite">正在载入原画…</button>
   </section>
   <fieldset disabled id="controls">
     <input type="range" min="0" max="479" value="0" id="seek" aria-label="逐帧定位">

@@ -11,9 +11,11 @@ a,button,select{font:inherit;border-radius:5px;background:#131936;border:1px sol
 a,#play{background:linear-gradient(140deg,#fff2c8,#efb968);border-color:#ffe4aa;color:#2b1523;font-weight:900;text-decoration:none}
 button:hover,select:hover,a:hover{filter:brightness(1.3)}
 :focus-visible{outline:2px solid #8fdfff;outline-offset:3px}
-.cinema{position:relative;background:#090e23;box-shadow:0 12px 36px #0005;outline:1px solid #78718c88}
+.cinema{position:relative;background:#090e23 url("poster.webp") center/cover;box-shadow:0 12px 36px #0005;outline:1px solid #78718c88}
 canvas{display:block;width:100%;aspect-ratio:16/9}
-#loading{position:absolute;top:46%;width:100%;text-align:center;color:#ffe8b5}
+#loading{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);padding:8px 16px;white-space:nowrap;color:#ffe8b5;background:#0c112bea;border:1px solid #e7be7d99;border-radius:22px}
+#loading:disabled{cursor:progress}
+#loading:disabled::before{content:"";display:inline-block;margin-right:8px;width:8px;height:8px;background:#ffda9a;transform:rotate(45deg)}
 fieldset{border:0;min-width:0;padding:0;margin:0}
 #seek{width:100%;margin:9px 0 8px;accent-color:#ffcf88;cursor:pointer}
 .bar{font-size:14px}output{color:#d6d7f0;font-variant-numeric:tabular-nums}

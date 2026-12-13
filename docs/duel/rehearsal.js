@@ -53,3 +53,13 @@ function paintPerformance(view,snapshot){
   Object.assign(view,{frame,zoom,fx});
   view.draw(match);
 }
+
+// 八秒交锋没有必杀，两个大图集留到相应选段。结算、受击与技能图标仍用游戏清单。
+function performanceKeys(scene,roster,stage){
+  const keys=[stage.id,...roster.map(f=>f.id+'-art'),...battleKeys(roster,stage)];
+  return keys.filter(key=>{
+    if(key.endsWith('-spirit')) return scene==='both'||key===scene+'-spirit';
+    if(key==='fire') return scene!=='qwen';
+    return true;
+  });
+}

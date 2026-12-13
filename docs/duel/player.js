@@ -59,16 +59,28 @@ function resume(){
 function locate(t){pause();show(t);}
 async function prepare(position,playing){
   pause();
-  controls.disabled=true;$('loading').hidden=false;
+  const loading=$('loading');
+  controls.disabled=true;loading.hidden=false;loading.disabled=true;
+  loading.onclick=null;
   const stage=stages.find(s=>s.id===$('stage').value);
   const roster=rehearsal(scene).roster;
-  const keys=[stage.id,...roster.map(f=>f.id+'-art'),...battleKeys(roster,stage)];
-  let sprites;
+  const keys=performanceKeys(scene,roster,stage);
+  let sprites,done=0,failed=false;
+  const progress=()=>{ loading.textContent=`正在载入原画　${done} / ${keys.length}` };
+  progress();
   try{
-    sprites=Object.fromEntries(await Promise.all(keys.map(async id=>[id,await fetchArt(id)])));
+    sprites=Object.fromEntries(await Promise.all(keys.map(async id=>{
+      const image=await fetchArt(id);
+      done++;
+      if(!failed) progress();
+      return [id,image];
+    })));
   }catch{
-    $('loading').textContent='原画未载入，点击重试';
-    $('loading').onclick=()=>prepare(position,playing);
+    // 旧批次的其他请求可能仍在路上，不能覆盖重试按钮或下一轮的进度。
+    failed=true;
+    loading.disabled=false;
+    loading.textContent='原画未载入，点击重试';
+    loading.onclick=()=>prepare(position,playing);
     return;
   }
   const portraits=Object.fromEntries(roster.map(f=>[f.id,sprites[f.id+'-art']]));
@@ -84,7 +96,7 @@ async function prepare(position,playing){
   }
   $('note').textContent='';
   show(position);
-  controls.disabled=false;$('loading').hidden=true;
+  controls.disabled=false;loading.hidden=true;
   if(playing) resume();
 }
 play.onclick=()=>raf?pause():resume();

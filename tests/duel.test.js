@@ -8,8 +8,8 @@ const {runInNewContext}=require('node:vm');
 const read=file=>readFileSync(join(__dirname,'..',file));
 const scripts=['roster','atlas','battle','motion','lighting','render'].map(name=>read('src/'+name+'.js'));
 scripts.push(read('docs/duel/rehearsal.js'));
-const {BattleView,pose,motionAtlas,motionParts,moves,rehearsal,recordPerformance}=runInNewContext(
-  scripts.join('\n')+'\n;({BattleView,pose,motionAtlas,motionParts,moves,rehearsal,recordPerformance})'
+const {BattleView,pose,motionAtlas,motionParts,moves,rehearsal,recordPerformance,performanceKeys}=runInNewContext(
+  scripts.join('\n')+'\n;({BattleView,pose,motionAtlas,motionParts,moves,rehearsal,recordPerformance,performanceKeys})'
 );
 const view=()=>new BattleView({getContext(){}});
 test('两人各 64 张动作原画全部独立，源矩形、落脚点与画面尺寸有效',()=>{
@@ -77,5 +77,18 @@ test('孔雀与火凤凰只随首段各出现一次，单人三段伤害，同�
       assert.equal(total,scene==='both'||scene===id?54:0);
       if(scene===id) assert.equal(reel.at(-1).match.p[side].hits,3);
     }
+  }
+});
+
+test('剧场只为对应必杀选段加载幻灵，两人同时施放时图集齐全',()=>{
+  const stage={id:'garden'},roster=rehearsal('duel').roster;
+  for(const scene of ['duel','qwen','claude','both']){
+    const keys=performanceKeys(scene,roster,stage);
+    for(const id of ['qwen','claude']){
+      assert.equal(keys.includes(id+'-spirit'),scene==='both'||scene===id);
+    }
+    assert.equal(keys.includes('fire'),scene!=='qwen');
+    assert.ok(keys.includes('garden-bough')&&keys.includes('garden-ridge'));
+    assert.equal(keys.length,new Set(keys).size);
   }
 });
