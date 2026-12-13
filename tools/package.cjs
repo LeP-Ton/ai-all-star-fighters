@@ -22,7 +22,7 @@ function bundle() {
     .replaceAll('assets/star.svg',url('star.svg'))
     .replace(/ src="assets\/[^"]*\.webp"/g,'')
     .replace(/<script defer src="([^"]+)"><\/script>/g,(_,file) => {
-      scripts.push(read(file));
+      scripts.push(read(file.split('?')[0]));
       return '';
     });
   const code = scripts.join('\n').replace('img.src = `assets/${id}.webp`;','img.src = embedded[id];');

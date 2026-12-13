@@ -5,7 +5,7 @@ const {runInNewContext}=require('node:vm');
 const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 const {fighters,stages}=require('../src/roster');
-const source=readFileSync(join(__dirname,'../src/main.js'),'utf8').replace(/\binit\(\);\s*$/,'');
+const source=['motion','main'].map(id=>readFileSync(join(__dirname,'../src/'+id+'.js'),'utf8')).join('\n').replace(/\binit\(\);\s*$/,'');
 
 function loader(){
   const notice={hidden:true};
@@ -36,11 +36,16 @@ test('全部双人组合只载入本局所需动作、场地和特效，镜像�
     assert.equal(names.includes('assets/fire.webp'),[a,b].some(f=>f.spell==='pillar'));
     assert.ok(names.includes('assets/magic2.webp'));
     for(const s of stages) assert.equal(names.includes(`assets/${s.id}.webp`),s===stage);
+    for(const part of ['ridge','bough']) assert.equal(names.includes('assets/garden-'+part+'.webp'),stage.id==='garden');
     for(const f of fighters) {
       const active=f===a||f===b;
-      for(const key of [f.id,f.id+'-art',f.id+'-action']) assert.equal(names.includes(`assets/${key}.webp`),active);
+      const extended=['qwen','claude'].includes(f.id);
+      assert.equal(names.includes('assets/'+f.id+'-art.webp'),active);
+      for(const suffix of ['','-action']) assert.equal(names.includes('assets/'+f.id+suffix+'.webp'),active&&!extended);
+      for(const suffix of ['flow','strike','leap','cast','spirit'])
+        assert.equal(names.includes('assets/'+f.id+'-'+suffix+'.webp'),active&&extended);
       if(active){
-        assert.ok(names.includes(`assets/${f.signature}.webp`));
+        if(!extended) assert.ok(names.includes(`assets/${f.signature}.webp`));
         assert.ok(names.includes(`assets/magic${Math.floor(fighters.indexOf(f)/4)}.webp`));
       }
     }

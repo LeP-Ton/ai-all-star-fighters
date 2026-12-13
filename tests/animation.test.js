@@ -5,7 +5,7 @@ const {readFileSync} = require('node:fs');
 const {join} = require('node:path');
 const {runInNewContext} = require('node:vm');
 // 用浏览器脚本的加载顺序验证真实事件到动作的映射，无需引入第三方画布依赖。
-const code = ['roster','atlas','battle','render'].map(id=>readFileSync(join(__dirname,'../src/'+id+'.js'),'utf8'));
+const code = ['roster','atlas','battle','motion','lighting','render'].map(id=>readFileSync(join(__dirname,'../src/'+id+'.js'),'utf8'));
 const {Battle,BattleView,fighters,pose} = runInNewContext(code.join('\n')+'\n;({Battle,BattleView,fighters,pose})');
 function start(a,b,distance=420) {
   const game=new Battle({roster:[fighters[a],fighters[b]],mode:1});
@@ -62,7 +62,7 @@ test('十个必杀在远近两档距离按各自节奏命中，一次施放只�
       if(game.p[0].move==='ult') poses.add(pose(game.p[0],game));
       summons+=view.fx.filter(e=>e.type==='summon'&&e.t===0).length;
     }
-    assert.deepEqual([...poses],[18,19,20,21],f.name);
+    assert.deepEqual([...poses],['qwen','claude'].includes(f.id)?[56,57,58,59]:[18,19,20,21],f.name);
     assert.equal(summons,1);
     assert.equal(game.p[0].hits,f.nova.hits.length,f.name);
     const total=f.nova.hits.reduce((sum,damage)=>sum+Math.round(damage*f.power),0);

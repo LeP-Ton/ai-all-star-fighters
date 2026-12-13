@@ -26,7 +26,7 @@ function showFrame(requested){
   timebar.value=index;
   byId('timing').textContent=`${index} / ${reel.length-1} 帧`;
   const [a,b]=match.p;
-  byId('readout').textContent=`原画 ${pose(a,match)+1} / 22　·　${b.info.name} 剩余体力 ${b.hp}　·　${a.hits} 次命中`;
+  byId('readout').textContent=`原画 ${pose(a,match)+1} / ${motionAtlas[a.info.id] ? 64 : 22}　·　${b.info.name} 剩余体力 ${b.hp}　·　${a.hits} 次命中`;
 }
 function pauseFilm(){
   cancelAnimationFrame(frameId);
@@ -54,9 +54,7 @@ async function prepare(){
   const roster=[fighters[i],fighters[second]];
   byId('readout').textContent='正在载入动作…';
   byId('transport').disabled=true;
-  const keys=new Set([stage.id,'fire','magic2',...roster.flatMap(f=>[
-    f.id, f.id+'-art', f.id+'-action', f.signature,'magic'+Math.floor(fighters.indexOf(f)/4)
-  ])]);
+  const keys=new Set([stage.id,...roster.map(f=>f.id+'-art'),...battleKeys(roster,stage)]);
   const sprites={},portraits={};
   try {
     await Promise.all([...keys].map(async key=>{sprites[key]=await loadAsset(key)}));

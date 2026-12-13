@@ -7,6 +7,7 @@
 - 使用原生 HTML、CSS、JavaScript。选人和弹窗使用网页元素，对战由 Canvas 2D（二维画布）绘制，声音通过 Web Audio（浏览器音频接口）合成。
 - `index.html` 是离线入口。使用按依赖顺序加载的普通脚本，以便双击启动。资源使用项目内相对路径，避免依赖联网、模块服务器或桌面原图。
 - `src/roster.js` 维护角色和场地数据，`src/battle.js` 负责固定步长战斗模拟，`src/render.js` 负责画面，`src/audio.js` 负责声音，`src/main.js` 负责界面、输入和流程，`src/style.css` 定义布局。
+- `src/atlas.js` 保留基础图集。`src/motion.js` 维护扩展动作支点、帧序和对战资源清单。`src/lighting.js` 处理场地分层、表面受光和轮廓缓存，在 `src/render.js` 之前加载。回放与游戏共享绘制器、战斗引擎和 `battleKeys` 资源清单。
 - `assets/` 保存立绘、动作图集与场地。战斗判定使用逻辑坐标，独立于图片尺寸、屏幕分辨率和刷新率。
 - `tests/` 使用 Node.js 内置测试工具。使用支持现代 JavaScript 的浏览器打开 `index.html` 即可运行，无需构建或安装依赖。运行 `node --test` 检查逻辑，交互和画面在浏览器中复核。
 - 运行 `node tools/package.cjs` 可生成 `发行版/AI全明星格斗.html`，该文件内嵌全部资源，方便单文件离线分发。改动源码或美术后需要重新生成发行版，生成物不纳入版本管理。

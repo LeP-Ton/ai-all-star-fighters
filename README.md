@@ -4,7 +4,13 @@
 
 十位 AI 拟人角色，三座魔法擂台。可以挑战三档电脑对手，和朋友共用键盘对战，也可以进入训练模式逐招练习。电脑对手在本地运行，无需账号或模型服务。
 
-[![GPT 与 Grok 在星穹圣殿对战](docs/对战预览.jpg)](https://lep-ton.github.io/ai-all-star-fighters/)
+## 千风与绯焰
+
+[八秒交锋与双人必杀](https://lep-ton.github.io/ai-all-star-fighters/docs/duel/)　·　[直接选择 Qwen 对 Claude](https://lep-ton.github.io/ai-all-star-fighters/?duel=qwen)　·　[查看同帧对比](docs/duel/README.md)
+
+Qwen 开扇引风，Claude 翻书召火。两人各有 64 张动作原画，飞扇折返和火柱会照亮人物与地板。逐帧剧场可切换三座擂台，慢放或拖动时间轴查看出招、命中与收势。
+
+[![Qwen 和 Claude 在樱落天阁同时施放必杀](docs/duel/cover.jpg)](https://lep-ton.github.io/ai-all-star-fighters/docs/duel/)
 
 ## 开始游戏
 
@@ -61,4 +67,4 @@ node tools/package.cjs
 
 打包命令会重新生成单文件发行版。角色与场景的生成方式见 [美术说明](docs/美术提示词.md)，工程约定见 [AGENTS.md](AGENTS.md)。
 
-动作补绘与施法图集见[本轮美术提示词](docs/会话3-美术提示词.md)。运行 `node tools/simulate.cjs 1` 复测普通档，编号 0 和 2 分别为简单与困难。追加 `--holdout` 使用独立随机序列复核，追加 `--quick` 可做小样本运行检查。
+动作补绘与施法图集见[全阵容美术记录](docs/会话3-美术提示词.md)和[千风与绯焰素材清单](docs/会话5-美术提示词.md)。运行 `node tools/simulate.cjs 1` 复测普通档，编号 0 和 2 分别为简单与困难。追加 `--holdout` 使用独立随机序列复核，追加 `--quick` 可做小样本运行检查。

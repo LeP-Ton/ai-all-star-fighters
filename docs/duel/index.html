@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090b1d">
+  <title>千风与绯焰 · Qwen 对 Claude ｜ AI 全明星格斗</title>
+  <link rel="icon" href="../../assets/star.svg">
+  <link rel="stylesheet" href="theater.css">
+  <script defer src="../../src/roster.js?v=5"></script>
+  <script defer src="../../src/atlas.js?v=5"></script>
+  <script defer src="../../src/battle.js?v=5"></script>
+  <script defer src="../../src/motion.js?v=5"></script>
+  <script defer src="../../src/lighting.js?v=5"></script>
+  <script defer src="../../src/render.js?v=5"></script>
+  <script defer src="rehearsal.js"></script>
+  <script defer src="player.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <div><p class="kicker">AI 全明星格斗　 /　逐帧剧场</p>
+      <h1>千风与绯焰 <small><b>Qwen</b> 对 <em>Claude</em></small></h1>
+    </div>
+    <a href="../../index.html?duel=qwen">上场对战 ↗</a>
+  </header>
+  <section class="cinema" aria-label="战斗回放">
+    <canvas width="1600" height="900" id="screen" aria-label="Qwen 与 Claude 的实机对战演示"></canvas>
+    <div id="loading" role="status">正在载入原画…</div>
+  </section>
+  <fieldset disabled id="controls">
+    <input type="range" min="0" max="479" value="0" id="seek" aria-label="逐帧定位">
+    <div class="bar">
+      <button id="play">播放</button>
+      <button id="previous" aria-label="上一帧">‹</button>
+      <button id="next" aria-label="下一帧">›</button>
+      <output id="counter">0 / 479 帧</output>
+      <label><select id="rate" aria-label="播放速度"><option value=".25">四分之一速</option><option value=".5">半速</option><option value="1" selected>原速</option></select></label>
+      <select id="stage" aria-label="演出场地"><option value="garden">樱落天阁</option><option value="sky">星穹圣殿</option><option value="city">霓虹之巅</option></select>
+    </div>
+    <div class="tabs" role="group" aria-label="选段">
+      <button data-scene="duel" aria-pressed="true">八秒交锋</button>
+      <button data-scene="qwen" aria-pressed="false">千风归一</button>
+      <button data-scene="claude" aria-pressed="false">焚天之书</button>
+      <button data-scene="both" aria-pressed="false">双人必杀</button>
+    </div>
+    <div id="beats" class="bar"></div>
+  </fieldset>
+  <p id="note"></p>
+  <footer>片段由游戏引擎实时绘制。按空格播放或暂停，用左右方向键逐帧查看。切换场地会保留进度。<br>动作示范使用固定输入，必杀选段从满能量开始。回放关闭震动与声音。</footer>
+</main>
+</body>
+</html>

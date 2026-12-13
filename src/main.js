@@ -79,6 +79,12 @@ function sceneFor(stageInfo) {
   return scenes[stageInfo.id] ??= art(stageInfo.id);
 }
 function init() {
+  // 演示页链接直接选好双方和场地，保留玩家自己的模式、难度和音量。
+  if (new URLSearchParams(location.search).get('duel')==='qwen') {
+    selected[0]=fighters.findIndex(f=>f.id==='qwen');
+    selected[1]=fighters.findIndex(f=>f.id==='claude');
+    stage=stages.findIndex(s=>s.id==='garden');
+  }
   $$('[data-icon]').forEach(el => el.innerHTML = icon(el.dataset.icon));
   $('#modes').innerHTML = modes.map((name,i) =>
     `<button data-mode="${i}">${icon(['swords','duo','aim'][i])}${name}<i></i></button>`).join('');
@@ -273,17 +279,8 @@ function showKeys() {
 
 // 网页首局只请求上场角色的图集。命中火花在第三张特效图上，所有对局均需要。
 function battleImages(roster,stageInfo) {
-  const ids=new Set(['magic2']);
-  const images=new Set([sceneFor(stageInfo)]);
-  for (const f of roster) {
-    images.add(portraits[f.id]);
-    ids.add(f.id);
-    ids.add(f.id+'-action');
-    ids.add(f.signature);
-    ids.add('magic'+Math.floor(fighters.indexOf(f)/4));
-    if (f.spell==='pillar') ids.add('fire');
-  }
-  for (const id of ids) images.add(sprites[id] ??= art(id));
+  const images=new Set([sceneFor(stageInfo),...roster.map(f=>portraits[f.id])]);
+  for (const id of battleKeys(roster,stageInfo)) images.add(sprites[id] ??= art(id));
   return [...images];
 }
 

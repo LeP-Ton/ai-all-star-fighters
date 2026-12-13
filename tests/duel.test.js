@@ -1,0 +1,81 @@
+'use strict';
+
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const {join}=require('node:path');
+const {runInNewContext}=require('node:vm');
+const read=file=>readFileSync(join(__dirname,'..',file));
+const scripts=['roster','atlas','battle','motion','lighting','render'].map(name=>read('src/'+name+'.js'));
+scripts.push(read('docs/duel/rehearsal.js'));
+const {BattleView,pose,motionAtlas,motionParts,moves,rehearsal,recordPerformance}=runInNewContext(
+  scripts.join('\n')+'\n;({BattleView,pose,motionAtlas,motionParts,moves,rehearsal,recordPerformance})'
+);
+const view=()=>new BattleView({getContext(){}});
+test('两人各 64 张动作原画全部独立，源矩形、落脚点与画面尺寸有效',()=>{
+  for(const [id,frames] of Object.entries(motionAtlas)){
+    assert.equal(frames.length,64);
+    for(const [part,name] of motionParts.entries()){
+      const bytes=read('assets/'+id+'-'+name+'.webp');
+      assert.equal(bytes.toString('ascii',12,16),'VP8X');
+      const w=1+bytes.readUIntLE(24,3),h=1+bytes.readUIntLE(27,3);
+      const rows=frames.slice(16*part,16*(part+1));
+      assert.equal(new Set(rows.map(frame=>frame.slice(0,4).join(','))).size,16);
+      for(const [x,y,width,height,pivot,display] of rows){
+        assert.ok(x>=0&&y>=0&&x+width<=w&&y+height<=h);
+        assert.ok(pivot>0&&pivot<width&&display>96&&display<=340);
+      }
+    }
+  }
+});
+
+test('动作重心由位移推进，命中停顿不多走一步。起手、关键帧和收招与判定一致',()=>{
+  const game=rehearsal('duel');
+  const contact={light:18,follow:22,heavy:28,finish:28,air:42,skill:52,ult:58};
+  for(const p of game.p){
+    const walking=new Set(),standing=new Set();
+    for(let i=0;i<168;i++){
+      p.idle=i;p.walk=0;standing.add(pose(p,game));
+      p.stride=i*2;p.walk=p.dir;walking.add(pose(p,game));
+    }
+    assert.equal(standing.size,8);assert.equal(walking.size,8);
+    for(const [move,frame] of Object.entries(contact)){
+      p.move=move;
+      const {start,length}=moves[move];
+      p.age=start-1;assert.notEqual(pose(p,game),frame);
+      p.age=start;assert.equal(pose(p,game),frame);
+      p.age=length-1;assert.notEqual(pose(p,game),frame);
+    }
+  }
+  const reel=recordPerformance(view(),'duel');
+  for(const index of [66,100,202,211,269,361,404]){
+    const first=reel[index].match,next=reel[index+1].match;
+    assert.ok(first.freeze>0);
+    assert.deepEqual(first.p.map(p=>pose(p,first)),next.p.map(p=>pose(p,next)));
+  }
+});
+
+test('八秒回放跑完 480 帧，含实战中的两种防御、往返、火柱、腾空、击退与落地',()=>{
+  const reel=recordPerformance(view(),'duel');
+  assert.equal(reel.length,480);
+  const at=(t,event)=>reel[t].match.events.some(e=>e.type===event);
+  assert.ok(at(66,'block')&&at(100,'parry'));
+  for(const t of [202,211,269,361,404]) assert.ok(at(t,'hit'));
+  assert.ok(reel[202].match.shots[0].vx>0&&reel[211].match.shots[0].vx<0);
+  assert.ok(reel[255].match.shots[0].delay>0);
+  assert.equal(reel.filter(r=>r.fx.some(f=>f.type==='flame')).length,20);
+  assert.ok(at(301,'land')&&at(303,'dash')&&at(330,'jump')&&at(375,'land')&&at(433,'land'));
+  assert.deepEqual(Array.from(reel[479].match.p,p=>p.hp),[870,690]);
+  assert.ok(reel[479].match.p.every(p=>!p.move&&!p.stun&&!p.y));
+});
+
+test('孔雀与火凤凰只随首段各出现一次，单人三段伤害，同帧释放双方演出都完整',()=>{
+  for(const scene of ['qwen','claude','both']){
+    const reel=recordPerformance(view(),scene);
+    for(const [side,id] of ['qwen','claude'].entries()){
+      const total=reel.filter(r=>r.fx.some(f=>f.type==='summon'&&f.side===side)).length;
+      assert.equal(total,scene==='both'||scene===id?54:0);
+      if(scene===id) assert.equal(reel.at(-1).match.p[side].hits,3);
+    }
+  }
+});
