@@ -62,7 +62,7 @@ test('十个必杀在远近两档距离按各自节奏命中，一次施放只�
       if(game.p[0].move==='ult') poses.add(pose(game.p[0],game));
       summons+=view.fx.filter(e=>e.type==='summon'&&e.t===0).length;
     }
-    assert.deepEqual([...poses],[56,57,58,59],f.name);
+    assert.deepEqual([...poses],[56,57,58,59,79],f.name);
     assert.equal(summons,1);
     assert.equal(game.p[0].hits,f.nova.hits.length,f.name);
     const total=f.nova.hits.reduce((sum,damage)=>sum+Math.round(damage*f.power),0);
@@ -80,7 +80,7 @@ test('蓄力与格挡使用不同原画，落地、飞踢、收招、倒地各�
     keys.push(pose(a,game));
     assert.equal(pose(b,game),b.guardAge<3?44:b.guardAge<7?45:46);
   }
-  assert.deepEqual([keys[6],keys[11],keys[13],keys[22],keys[39]],[25,27,28,29,1]);
+  assert.deepEqual([keys[6],keys[11],keys[13],keys[22],keys[23],keys[26],keys[32],keys[39]],[25,27,28,78,29,30,31,1]);
   const air=new Set();
   for(let i=0;i<50;i++){
     step({jump:!i,light:i===10});

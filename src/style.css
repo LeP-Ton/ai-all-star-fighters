@@ -34,7 +34,7 @@ button > [data-icon] { display: inline-flex; }
   background:
     radial-gradient(ellipse 24% 44% at 50% 33%, #161445ed 4%, #231b50a8 54%, transparent 90%),
     linear-gradient(to right, #3f3ace54, transparent 46%, #d3377833),
-    var(--preview,url(../assets/sky.webp)) center 55% / cover;
+    var(--preview,none) center 55% / cover;
 }
 .figure {
   position: absolute; width: 47%; top: 35%; pointer-events: none;
@@ -181,7 +181,8 @@ nav button[aria-pressed="true"] i {
   position: absolute; inset: 0; overflow: hidden; border-radius: .21rem;
   background: radial-gradient(ellipse at top, white, var(--tone) 38%, var(--dark));
 }
-.card img {
+.card .face {
+  aspect-ratio: 3/4; background: var(--faces) var(--col) var(--row) / 500% 200% no-repeat;
   position: absolute; width: 187%; top: 45%; left: 50%; display: block; pointer-events: none;
   transform: translate(var(--fx),var(--fy)) skewX(9deg); transform-origin: center;
 }
@@ -342,7 +343,7 @@ dialog.result { padding-top: 1.8rem; }
 @media (min-aspect-ratio: 21/10) {
   .figure { top: 31%; }
   #cards { left: 9vw; right: 9vw; }
-  .card img { width: 160%; }
+  .card .face { width: 160%; }
 }
 @media (max-aspect-ratio: 3/2) {
   .figure { width: 53%; top: 33%; }
@@ -350,13 +351,13 @@ dialog.result { padding-top: 1.8rem; }
   .figure.right { right: -7%; }
   .hero-name strong { font-size: 6.4rem; }
   #cards { height: 15.4%; }
-  .card img { width: 208%; }
+  .card .face { width: 208%; }
   footer { height: 16%; }
   .start { width: 26rem; height: 5.45rem; }
 }
 @media (max-aspect-ratio: 6/5) {
   #cards { display: grid; grid-template-columns: repeat(5,1fr); top: 58%; height: 30%; gap: 1.3rem; }
-  .card img { width: 150%; }
+  .card .face { width: 150%; }
   .card .label { font-size: 2rem; }
   .card .label.hanzi, .card .tag { font-size: 1.75rem; }
   .card.p0,.card.p1 { transform: skewX(-9deg); }
@@ -394,7 +395,7 @@ dialog.result { padding-top: 1.8rem; }
   .stage-control { bottom: 48.5%; }
   .versus { top: 28%; width: 26vw; }
   #cards { top: 57%; height: 29%; gap: 1.65rem 1.12rem; }
-  .card img { width: 160%; }
+  .card .face { width: 160%; }
   .card .label { font-size: 1.95rem; }
   .card .label.hanzi, .card .tag { font-size: 1.8rem; }
   footer { height: 13%; font-size: 1.71rem; }
@@ -422,7 +423,7 @@ dialog.result { padding-top: 1.8rem; }
   #stageName { font-size: 2.72rem; }
   .stepper button:not(:nth-child(2)) { width: 6rem; font-size: 2rem; }
   #cards { top: 57%; height: 25%; gap: 2rem 1.1rem; }
-  .card img { width: 195%; }
+  .card .face { width: 195%; }
   .card .label { font-size: 2.75rem; }
   .card .tag { font-size: 2.45rem; }
   .card .label.hanzi { font-size: 2.45rem; }

@@ -16,14 +16,14 @@ function bundle() {
   const {fighters,stages,battleKeys}=runInNewContext(
     ['roster','battle','motion'].map(id=>read('src/'+id+'.js')).join('\n')+'\n;({fighters,stages,battleKeys})'
   );
-  const keys=new Set(fighters.map(f=>f.id+'-art'));
+  const keys=new Set(['faces',...fighters.map(f=>f.id+'-art')]);
   for(const stage of stages){
     keys.add(stage.id);
     for(const id of battleKeys(fighters,stage)) keys.add(id);
   }
   for(const key of [...keys].sort()) embedded[key]=url(key+'.webp');
   const scripts = [];
-  const css = read('src/style.css').replace('url(../assets/sky.webp)','var(--night-sky)');
+  const css = read('src/style.css');
   const html = read('index.html')
     .replace(/<link rel="preload".*?>/g,'')
     .replace(/<link rel="stylesheet".*?>/,() => '<style>'+css+'</style>')
@@ -33,10 +33,9 @@ function bundle() {
       scripts.push(read(file.split('?')[0]));
       return '';
     });
-  const code = scripts.join('\n').replace('img.src = `assets/${id}.webp`;','img.src = embedded[id];');
-  if (!code.includes('img.src = embedded[id]') || !embedded.sky) throw Error('资源入口已变更，请更新打包逻辑。');
-  const inline = `'use strict';\nconst embedded = ${JSON.stringify(embedded)};\n` +
-    'document.documentElement.style.setProperty("--night-sky","url("+embedded.sky+")");\n' + code;
+  const code = scripts.join('\n');
+  if (!code.includes('return embedded[id]') || !embedded.faces) throw Error('资源入口已变更，请更新打包逻辑。');
+  const inline = `'use strict';\nconst embedded = ${JSON.stringify(embedded)};\n` + code;
   return html.replace('</body>',() => '<script>'+inline+'</script>\n</body>');
 }
 if (require.main === module) {

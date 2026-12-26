@@ -70,13 +70,21 @@ function notify(message) {
   clearTimeout(noticeTimer);
   noticeTimer = setTimeout(() => { n.hidden = true; }, 1600);
 }
-function art(id) {
+function art(id,priority='auto') {
   const img = new Image();
-  img.src = `assets/${id}.webp`;
+  img.fetchPriority = priority;
+  img.src = artSource(id);
   return img;
 }
 function sceneFor(stageInfo) {
   return scenes[stageInfo.id] ??= art(stageInfo.id);
+}
+function portraitFor(f) {
+  return portraits[f.id] ??= art(f.id+'-art','high');
+}
+function faceSheet(){
+  // 样式表位于 src/ 下，传给背景变量的相对地址必须先按入口页解析。
+  return new URL(artSource('faces'),document.baseURI).href;
 }
 function init() {
   // 演示页链接直接选好双方和场地，保留玩家自己的模式、难度和音量。
@@ -90,11 +98,11 @@ function init() {
   $$('[data-icon]').forEach(el => el.innerHTML = icon(el.dataset.icon));
   $('#modes').innerHTML = modes.map((name,i) =>
     `<button data-mode="${i}">${icon(['swords','duo','aim'][i])}${name}<i></i></button>`).join('');
+  $('#cards').style.setProperty('--faces','url("'+faceSheet()+'")');
   $('#cards').innerHTML = fighters.map((f, i) => {
-    portraits[f.id] = art(f.id + '-art');
     const hanzi = f.id === 'wenxin' ? 'hanzi' : '';
-    return `<button class="card" data-index="${i}" aria-label="${f.name}" style="--tone:${f.color};--dark:${f.glow};--fx:-${f.face[0]}%;--fy:-${f.face[1]}%">
-      <span class="art"><img draggable="false" alt="" src="${portraits[f.id].src}"></span><span class="label ${hanzi}">${f.name}</span></button>`;
+    return `<button class="card" data-index="${i}" aria-label="${f.name}" style="--col:${(i%5)*25}%;--row:${Math.floor(i/5)*100}%;--tone:${f.color};--dark:${f.glow};--fx:-${f.face[0]}%;--fy:-${f.face[1]}%">
+      <span class="art"><span class="face"></span></span><span class="label ${hanzi}">${f.name}</span></button>`;
   }).join('');
   savePrefs();
   updateSelection();
@@ -109,8 +117,8 @@ function updateSelection() {
     const flip = (n % 2 === i) ? 1 : -1;
     img.style.setProperty('--flip', flip);
     img.parentElement.style.setProperty('--eyes', '-' + f.face[1] + '%');
-    if (img.src !== portraits[f.id].src) {
-      img.src = portraits[f.id].src;
+    if (img.src !== portraitFor(f).src) {
+      img.src = portraitFor(f).src;
       if (!matchMedia('(prefers-reduced-motion:reduce)').matches) {
         img.animate([{ opacity: .35, translate: `${i ? 4 : -4}rem 0` }, { opacity: 1, translate: '0 0' }],
           { duration: 280, easing: 'ease-out' });
@@ -144,6 +152,7 @@ function updateSelection() {
       <button aria-label="切换电脑难度" data-level="1">${difficulties[prefs.level]}</button>
       <button aria-label="提高难度" data-level="1">${icon('next')}</button></div>`
     : `<button class="shortcut" data-act="help">${icon('keys')}${mode === 1 ? '双人键位' : '训练说明'} <kbd>H</kbd></button>`;
+  warmSelection();
 }
 function choose(index, who = side) {
   selected[who] = (index + fighters.length) % fighters.length;
@@ -214,7 +223,7 @@ function results() {
   sound.fighting = false;
   sound.play('win');
   const banner = `<div class="result-banner" style="background:${f.glow}">
-    <img style="--fy:-${f.face[1]}%" src="${portraits[f.id].src}" alt="">
+    <img style="--fy:-${f.face[1]}%" src="${portraitFor(f).src}" alt="">
     <div><b>${f.name}</b><em>${match.score.join(' : ')}</em></div></div>`;
   panel('result', labels()[w] + ' 获胜', banner +
     `<p>命中 ${stats.hits} 次　·　最高 ${stats.best} 连击　·　${stages[stage].name}</p>` +
@@ -280,12 +289,46 @@ function showKeys() {
 }
 
 // 网页首局只请求上场角色的图集。命中火花在第三张特效图上，所有对局均需要。
-function battleImages(roster,stageInfo) {
-  const images=new Set([sceneFor(stageInfo),...roster.map(f=>portraits[f.id])]);
-  // 换人后只保留本局图集的强引用，避免十人的高清解码表面在移动端累积。
-  const keys=battleKeys(roster,stageInfo);
+// 在选角稳定后分两路低优先级预取。切换选择后，旧队列完成当前图片就退出。
+let warmTimer, selectionVersion=0;
+function warmSelection(){
+  const version=++selectionVersion;
+  clearTimeout(warmTimer);
+  if(match || loading || document.hidden || typeof embedded!=='undefined' || !location.protocol.startsWith('http')) return;
+  const net=navigator.connection;
+  if(net?.saveData || ['slow-2g','2g','3g'].includes(net?.effectiveType)) return;
+  warmTimer=setTimeout(()=>{
+    if(match || loading || document.hidden || version!==selectionVersion) return;
+    const keys=battleKeys(selected.map(i=>fighters[i]),stages[stage]);
+    keepSprites(keys);
+    const queue=[...keys].filter(key=>!sprites[key]);
+    async function warm(){
+      while(queue.length && version===selectionVersion && !match && !loading && !document.hidden){
+        const id=queue.shift();
+        const image=sprites[id]=art(id,'low');
+        try { await image.decode(); }
+        catch { if(sprites[id]===image && !loading && !match) delete sprites[id]; }
+      }
+    }
+    warm();
+    warm();
+  },900);
+}
+
+function keepSprites(keys) {
+  // 换人后只保留本局图集的强引用，避免移动端累积十人的高清解码表面。
   for(const id of Object.keys(sprites)) if(!keys.has(id)) delete sprites[id];
-  for (const id of keys) images.add(sprites[id] ??= art(id));
+}
+
+function battleImages(roster,stageInfo) {
+  const images=new Set([sceneFor(stageInfo),...roster.map(portraitFor)]);
+  const keys=battleKeys(roster,stageInfo);
+  keepSprites(keys);
+  for(const id of keys) {
+    const img=sprites[id] ??= art(id);
+    img.fetchPriority='auto';
+    images.add(img);
+  }
   return [...images];
 }
 
@@ -318,6 +361,8 @@ async function prepareBattle(roster,stageInfo) {
 async function start() {
   if (loading) return;
   loading = true;
+  selectionVersion++;
+  clearTimeout(warmTimer);
   const roster = selected.map(i => fighters[i]), stageInfo = stages[stage];
   try {
     await prepareBattle(roster,stageInfo);

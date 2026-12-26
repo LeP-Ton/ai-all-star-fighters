@@ -13,11 +13,11 @@ test('单文件发行版内嵌全部图片、脚本和样式，脚本能够编�
   const start = html.indexOf('<script>') + 8;
   const script = html.slice(start, html.lastIndexOf('</script>'));
   assert.doesNotThrow(() => new Script(script));
-  const encoded = script.slice(script.indexOf('const embedded = ')+17, script.indexOf(';\ndocument.documentElement'));
+  const encoded = script.slice(script.indexOf('const embedded = ')+17, script.indexOf(';\n',script.indexOf('const embedded = ')));
   const images = JSON.parse(encoded);
-  const required=[...fighters.map(f=>f.id+'-art'),...stages.map(s=>s.id),'magic0','magic1','magic2','fire','spells-set',
+  const required=[...fighters.map(f=>f.id+'-art'),...stages.map(s=>s.id),'faces','impacts','fire','spells-set',
     'garden-ridge','garden-bough','sky-distance','sky-arches','city-distance','city-rig'];
-  for(const {id} of fighters) for(const part of ['flow','strike','leap','cast','spirit']) required.push(id+'-'+part);
+  for(const {id} of fighters) for(const part of ['flow','strike','leap','cast','link','spirit']) required.push(id+'-'+part);
   assert.deepEqual(Object.keys(images).sort(),required.sort());
   for (const id of required) {
     const asset = fs.readFileSync(path.join(__dirname,'..','assets',id+'.webp'));

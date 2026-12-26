@@ -144,7 +144,7 @@ class StageArt {
     c.restore();
   }
 
-  lighting(match){
+  lighting(match,pair){
     const c=this.c,mat=materials[this.stage.id],lights=[];
     const light=(x,y,ink,amount,reach)=>lights.push({x,y,ink,amount,reach});
     for(const s of match.shots){
@@ -155,10 +155,13 @@ class StageArt {
       light(s.x,FLOOR-s.y,inkFor(id),strength,Math.min(276,145+s.radius*1.85));
     }
     for(const f of this.fx){
+      if(f.type==='arc'&&f.move==='air'){
+        light(f.x+f.dir*141,FLOOR-f.y-104+94*f.t/f.length,f.ink,.63*(1-f.t/f.length),165);
+      }
       if(f.type==='flame') light(f.x,FLOOR-145,fireInk,Math.min(1,(f.t+1)*.38,(20-f.t)*.12),405);
       if(f.type==='burst' && f.ink) light(f.x,FLOOR-f.y,f.ink,.68*(1-f.t/f.length),222);
     }
-    for(const p of match.p){
+    for(const p of pair){
       if(p.counter) light(p.x+p.dir*98,FLOOR-146,inkFor('glm'),.84,202);
       if(p.move==='skill'||p.move==='ult'){
         const u=p.age/moves[p.move].length;
@@ -195,7 +198,7 @@ class StageArt {
   }
 
   // 每侧仅缓存当前一帧的受光表面和轮廓。原画切换时才生成遮罩，持续受光时只更新渐变。
-  illuminated(p,art,index){
+  illuminated(p,art,index,front){
     const {texture,rect,w,h,x}=art;
     const cache=this.surfaces[p.side]??={};
     const mat=materials[this.stage.id];
@@ -223,7 +226,22 @@ class StageArt {
       g.globalAlpha=1;
     }
     const c=this.c,base=cache.base,ratio=base.width/w;
+    if(front && p.proximity){
+      // 只衬出朝向对手的一侧，不使用整屏模糊或对人物作透明处理。
+      const edge=cache.edge??=this.surface(1,1);
+      if(cache.edgeSource!==index){
+        edge.width=base.width; edge.height=base.height;
+        const g=edge.getContext('2d');
+        g.drawImage(base,0,0);
+        g.globalCompositeOperation='source-in';
+        g.fillStyle='#140e2e';g.fillRect(0,0,edge.width,edge.height);
+        cache.edgeSource=index;
+      }
+      c.save();c.globalAlpha*=.76*p.proximity;
+      c.drawImage(edge,x+3,-h+1,w,h);c.restore();
+    }
     if(!this.lights.length&&!p.flash){
+      cache.output=base;
       c.drawImage(base,x,-h,w,h);
       return;
     }
@@ -260,6 +278,7 @@ class StageArt {
       g.fillStyle=`rgba(255,247,215,${p.flash*.026})`;
       g.fillRect(0,0,base.width,base.height);
     }
+    cache.output=surface;
     c.drawImage(surface,x,-h,w,h);
   }
 }

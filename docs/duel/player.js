@@ -65,6 +65,16 @@ const originalMarks=[
   [361,'空中追击','Qwen 展扇腾跃，空中出击，落地后膝盖弯曲卸力。'],
   [404,'重击与收势','重击击中后停顿，再回到站姿。Claude 在第 433 帧落地。']
 ];
+const airMarks=[
+  [0,'接近','双方跑近。用半速观看，或按左右方向键逐帧查看。'],
+  [43,'起跳','一号位向前跃起。观察蹬地、提膝和顶点时发尾的变化。'],
+  [68,'挡下跳击','二号位在地面迎击。护盾在最前方，挥击的亮弧留在人物后面。'],
+  [76,'下压','攻击向斜下方延伸，衣摆和发梢继续向上飘。'],
+  [84,'落地','屈膝卸力，半蹲回弹，随后站直。'],
+  [145,'反向跳击','二号位跳起反击。命中停顿结束后，逐帧查看出手和回收。'],
+  [227,'近身重击','地面重击命中，火花停在双方之间，前后两人的边缘仍能分辨。'],
+  [242,'收势','重心从前脚收回，躯干跟着直起，最后回到待机。']
+];
 const summonMarks=[
   [0,'起手','满能量起手，观察必杀切入时的手部动作。'],
   [49,'特写','单人必杀与同时发动时分别使用独立特写和双人对切。'],
@@ -75,7 +85,7 @@ const assets=new Map();
 function fetchArt(id){
   if(!assets.has(id)){
     const image=new Image();
-    image.src='../../assets/'+id+'.webp';
+    image.src=artSource(id,'../../');
     assets.set(id,image.decode().then(()=>image).catch(error=>{assets.delete(id);throw error}));
   }
   return assets.get(id);
@@ -117,7 +127,7 @@ async function prepare(position,playing){
   loading.onclick=null;
   const stage=stages.find(s=>s.id===$('stage').value);
   const lead=selector.value,roster=rehearsal(scene,lead).roster;
-  cues=scene==='duel'?(highlights[lead]||originalMarks):summonMarks;
+  cues=scene==='duel'?(highlights[lead]||originalMarks):scene==='air'?airMarks:summonMarks;
   const keys=performanceKeys(scene,roster,stage);
   const query='?duel='+lead+'&stage='+stage.id;
   $('enter').href='../../index.html'+query;
@@ -161,7 +171,8 @@ async function prepare(position,playing){
 }
 selector.onchange=()=>{
   selectCast();
-  document.querySelector('[data-scene="duel"]').click();
+  if(scene==='air') prepare(+range.value,!!raf);
+  else document.querySelector('[data-scene="duel"]').click();
 };
 play.onclick=()=>raf?pause():resume();
 $('screen').onclick=()=>{if(!controls.disabled)play.click()};
@@ -184,8 +195,8 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden) pause()});
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const selectedScene=params.get('scene');
-if(selectedScene==='both'||selectedScene&&[$('soloA').dataset.scene,$('soloB').dataset.scene].includes(selectedScene)){
+if(selectedScene==='both'||selectedScene==='air'||selectedScene&&[$('soloA').dataset.scene,$('soloB').dataset.scene].includes(selectedScene)){
   scene=selectedScene;
   for(const el of document.querySelectorAll('[data-scene]')) el.setAttribute('aria-pressed',el.dataset.scene===scene);
 }
-prepare(reduced?(scene==='duel'?192:97):0,!reduced);
+prepare(reduced?(scene==='duel'?192:scene==='air'?68:97):0,!reduced);

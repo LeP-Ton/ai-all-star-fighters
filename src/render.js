@@ -75,6 +75,45 @@ function seal(c,x,y,r,color,spin) {
 
 const pose=motionPose;
 
+// 仅调整镜头里的站位。交叉跳过头顶时平滑归零，避免换边瞬间左右抖动。
+function closeWeight(a,b,reach=100){
+  const u=clamp((128+reach-Math.abs(a.x-b.x))/reach,0,1);
+  const v=clamp(Math.abs(a.x-b.x)/90,0,1);
+  return u*u*(3-2*u)*v*v*(3-2*v);
+}
+
+function stagedPair(pair){
+  const [a,b]=pair;
+  const pressure=p=>moves[p.move]?.damage ? clamp(Math.min(p.age/moves[p.move].start,(moves[p.move].length-p.age)/6),0,1):0;
+  const trade=29*Math.min(pressure(a),pressure(b));
+  const lift=Math.min(9,Math.abs(a.y-b.y)/17);
+  // 双方同时伸展时从更远处开始调整，保证两人走近时画面间距不会反增。
+  const proximity=closeWeight(a,b,100+trade*3+lift);
+  if(!proximity) return pair;
+  const highPass=clamp((128-Math.abs(a.x-b.x))*.5,0,17);
+  const shift=Math.sign(b.x-a.x)*proximity*(25+trade+lift+highPass);
+  return [{...a,x:a.x-shift,proximity},{...b,x:b.x+shift,proximity}];
+}
+
+// 近身火花落在拳脚和防守者之间。远程弹、反咒和火柱仍在各自的命中点爆开。
+function impactPoint(e,pair,staged){
+  const target=pair[e.defender];
+  if(!target) return e;
+  const dy=Math.round(e.y-target.y);
+  if(dy!==177 && dy!==149) return e;
+  const close=closeWeight(...pair);
+  if(dy===149){
+    const actor=staged[e.side], defender=staged[e.defender];
+    const gap=e.type==='hit'?59:86;
+    const drop=actor.y-defender.y;
+    const height=drop>128 ? clamp(drop+34,167,255) : clamp(drop+98,120,226);
+    return {...e,close,x:defender.x-e.dir*gap,y:defender.y+height};
+  }
+  if(!close) return e;
+  const gap=Math.abs(target.x-e.x);
+  return {...e,close,x:target.x-e.dir*(gap+(49-gap)*close),y:e.y-14*close};
+}
+
 class BattleView extends SpellArt {
   constructor(canvas,stage,background,sprites,portraits,labels,prefs) {
     super();
@@ -106,6 +145,13 @@ class BattleView extends SpellArt {
     this.zoom += (zoom-this.zoom)*.06;
     this.shake *= .78;
     this.fx = this.fx.filter(f => ++f.t < f.length);
+    const staged=stagedPair(match.p);
+    for(const f of this.fx){
+      const actor=staged[f.side];
+      if(f.type==='arc' && f.move==='air' && actor.move==='air' && f.t<9){
+        f.x=actor.x; f.y=actor.y;
+      }
+    }
     for (const e of match.events) {
       const p = match.p[e.side], color = p.info.color;
       const ink=inkFor(p.info.id);
@@ -119,10 +165,11 @@ class BattleView extends SpellArt {
         const hit = e.type === 'hit';
         const hue = hit ? (e.heavy ? '#ffbe53' : color) : '#80edff';
         this.shake = hit ? (e.heavy ? 9 : 4) : 2;
-        this.add({ ...e, type:'burst',color:hue,ink:hit||e.counter?ink:null, guarded:!hit },12);
+        const point=impactPoint(e,match.p,staged);
+        this.add({ ...point, type:'burst',color:hue,ink:hit||e.counter?ink:null, guarded:!hit },12);
         for(let i=0;i<(e.heavy?13:7);i++) {
-          const angle = Math.random()*TAU, v = Math.random()*9+4;
-          this.add({ type:'spark', x:e.x, y:e.y, vx:Math.cos(angle)*v, vy:Math.sin(angle)*v, color:i%3?hue:'#ffffff' },9+Math.random()*9);
+          const angle = Math.random()*TAU, v = (Math.random()*9+4)*(1-(point.close||0)*.31);
+          this.add({ type:'spark', x:point.x, y:point.y, close:point.close, vx:Math.cos(angle)*v, vy:Math.sin(angle)*v, color:i%3?hue:'#ffffff' },9+Math.random()*9);
         }
         if (e.type==='parry') {
           const defender=match.p[e.defender??e.side];
@@ -130,16 +177,17 @@ class BattleView extends SpellArt {
             message:e.counter?'反咒成功':'完美格挡'},31);
         }
       } else if (e.type === 'arc') {
-        this.add({...e,color,ink,kind:p.info.spell,move:p.move},12);
+        this.add({...e,x:staged[p.side].x,color,ink,kind:p.info.spell,move:p.move,
+          dive:p.move==='air' && [69,70].includes(pose(p,match))},12);
       } else if (['jump','land','dash'].includes(e.type)) {
-        this.add({...e,type:'dust',ink},18);
+        this.add({...e,x:staged[p.side].x,type:'dust',ink},18);
       } else if (e.type === 'skill') {
         this.add({...e,type:'tip',message:p.info.skill},43);
       } else if (e.type === 'cooldown' || e.type === 'empty') {
         if (!e.side || match.mode === 1) this.add({...e,type:'tip',message:e.type === 'empty' ? '能量不足' : '技能冷却中'},27);
       } else if (e.type === 'ko') this.shake = 16;
     }
-    if (!(this.frame%3)) for (const p of match.p) {
+    if (!(this.frame%3)) for (const p of staged) {
       if (p.move === 'dash' || Math.abs(p.walk) > 25)
         this.add({type:'ghost', p:{...p}, index:pose(p,match)},10);
     }
@@ -147,7 +195,8 @@ class BattleView extends SpellArt {
 
   draw(match) {
     const c = this.c, t = this.frame / FPS, z = this.zoom;
-    const [a,b] = match.p;
+    const pair=stagedPair(match.p);
+    const [a,b]=pair;
     this.mirror = a.info.id===b.info.id;
     // 墙边为角色留出空间。背景在尽头停止滚动，角色和判定保持同一坐标系。
     const half=800/z;
@@ -170,9 +219,9 @@ class BattleView extends SpellArt {
       c.save();c.globalAlpha=.43*shade;c.fillStyle='#100930';
       c.fillRect(this.left-15,0,this.right-this.left+30,900);c.restore();
     }
-    this.lighting(match);
-    for (const p of match.p) this.reflection(p,pose(p,match));
-    for (const p of match.p) this.shadow(p,pose(p,match));
+    this.lighting(match,pair);
+    for (const p of pair) this.reflection(p,pose(p,match));
+    for (const p of pair) this.shadow(p,pose(p,match));
     for (const f of this.fx) {
       if (f.type==='summon') this.summon(f,summons.length>1);
       if (f.type==='flame') this.flame(f);
@@ -180,13 +229,25 @@ class BattleView extends SpellArt {
     for (const f of this.fx) if (f.type === 'ghost') this.fighter(f.p,f.index,.28*(1-f.t/f.length));
     // 远处的召唤弹道从施法者背后穿过，击中反馈仍放在最上层。
     for (const s of match.shots) if (s.kind==='nova' && s.age) this.shot(s,match.p[s.owner].info);
-    const order = a.move && !b.move ? [b,a] : [a,b];
-    for (const p of order) this.fighter(p,pose(p,match));
+    // 大面积挥击留在人物后景。重合处只在前景人物的边缘加背衬，保留衣料纹理。
+    for(const f of this.fx) if(f.type==='arc') this.effect(f);
+    const front=a.move && !b.move ? a : b, rear=front===a?b:a;
+    this.fighter(rear,pose(rear,match));
+    this.fighter(front,pose(front,match),1,true);
+    if(moves[front.move]?.damage && moves[rear.move]?.damage && front.dir!==rear.dir){
+      this.crossGuard(rear,front,pose(rear,match));
+    }
+    for(const p of pair) if(p.guarding||p.counter) this.ward(p,pair[1-p.side]);
     for (const s of match.shots) if(s.kind!=='nova') this.shot(s,match.p[s.owner].info);
-    for (const f of this.fx) if (!['ghost','summon','flame'].includes(f.type)) this.effect(f);
+    for (const f of this.fx) if (!['ghost','summon','flame','arc'].includes(f.type)) this.effect(f);
     this.nearField(t);
     const spread=summons.reduce((v,f)=>Math.max(v,Math.min(1,(f.t+1)/10,(f.length-f.t)/10)),0);
-    for (const p of match.p) if (p.hp) this.tag(p,spread);
+    for (const p of pair) if (p.hp){
+      const other=pair[1-p.side];
+      // 低位选手的名牌向外避让，不能盖住越顶的脚尖、武器或脸。
+      const evade=clamp((other.y-p.y-21)/94,0,1)*clamp((373-Math.abs(p.x-other.x))/139,0,1);
+      this.tag(p,Math.max(spread,evade));
+    }
     c.restore();
     this.hud(match);
     if (match.cinema) this.cutin(match);
@@ -303,7 +364,7 @@ class BattleView extends SpellArt {
     return layer;
   }
 
-  fighter(p,index,alpha=1) {
+  fighter(p,index,alpha=1,front=false) {
     const c=this.c, info=p.info;
     const art=this.frameArt(p,index);
     const {texture,rect,x,w,h}=art;
@@ -326,15 +387,49 @@ class BattleView extends SpellArt {
     if (this.mirror) {
       c.shadowColor=sides[p.side]; c.shadowBlur=6;
     }
-    if(alpha===1) this.illuminated(p,art,index);
+    if(alpha===1) this.illuminated(p,art,index,front);
     else c.drawImage(texture,...rect,x,-h,w,h);
     c.shadowBlur=0;
+    c.restore();
+  }
+
+  // 两边同时前倾时，让各自靠近躯干的半边保持在上层。
+  // 复用刚绘好的受光表面，仅在两人中线附近用窄渐变衔接武器。
+  crossGuard(rear,front,index){
+    const layer=this.surfaces[rear.side].output;
+    const {x,w,h}=this.frameArt(rear,index), mid=(front.x-rear.x)*rear.dir/2;
+    if(!layer || mid<0 || x+w<=mid) return;
+    const over=this.contactLayer??=this.surface(420,350);
+    const g=over.getContext('2d');
+    g.globalCompositeOperation='copy';
+    g.drawImage(layer,0,0,w,h);
+    g.globalCompositeOperation='destination-in';
+    const fade=g.createLinearGradient(mid-x-6,0,mid-x+6,0);
+    fade.addColorStop(0,'#fff');fade.addColorStop(1,'#fff0');
+    g.fillStyle=fade;g.fillRect(0,0,w,h);
+    const c=this.c;
+    c.save();
+    c.translate(Math.round(rear.x),Math.round(FLOOR-rear.y-footLift(rear,index)));
+    c.scale(rear.dir,1);
+    c.drawImage(over,0,0,w,h,x,-h,w,h);
+    c.restore();
+  }
+
+  // 护盾末层绘制，避免出手的前臂完全盖住防守提示。贴身时缩窄至两人交界。
+  ward(p,rival){
+    const c=this.c, weight=p.proximity||0;
+    c.save();
+    c.translate(Math.round(p.x),Math.round(FLOOR-p.y));
+    c.scale(p.dir,1);
     if(p.counter) this.counterWard(p);
-    else if(p.guarding){
+    else {
       const color='#96faff';
-      c.translate(102,-133); c.scale(.38,1);
+      const overhead=clamp((rival.y-88)/99,0,1)*clamp((315-Math.abs(rival.x-p.x))/88,0,1);
+      c.translate(102-14*weight,-133-38*overhead);
+      c.rotate(-.38*overhead);
+      c.scale(.38-.14*weight,1-.22*weight);
       flare(c,0,0,142,color,.22);
-      c.globalAlpha*=.69;
+      c.globalAlpha=p.guardStun?.87:.65;
       seal(c,0,0,135,color,this.frame*.018);
     }
     c.restore();
@@ -351,10 +446,10 @@ class BattleView extends SpellArt {
     c.restore();
   }
 
-  // 每张特效图集由四个透明象限组成，最后两个象限供命中和格挡共用。
+  // 四列三行，最后两格供命中和格挡共用。
   magic(index, size, ax = .5) {
-    const image = this.sprites['magic'+Math.floor(index/4)], cell = image.width/2;
-    this.c.drawImage(image, (index%2)*cell, (Math.floor(index/2)%2)*cell, cell,cell, -size*ax,-size/2,size,size);
+    const image = this.sprites.impacts, cell = image.width/4;
+    this.c.drawImage(image, (index%4)*cell, Math.floor(index/4)*cell, cell,cell, -size*ax,-size/2,size,size);
   }
 
   // 以当前实际速度决定尾流方向，提前触墙折返时不需要另计动画时间。
@@ -447,10 +542,31 @@ class BattleView extends SpellArt {
   }
 
   // 近战笔锋在判定开始时落到出手高度，攻击者的衣袖与道具仍在最清晰的一层。
+  airArc(f){
+    const c=this.c, u=f.t/f.length, ink=f.ink;
+    const book=f.kind==='pillar',endX=(book?139:182)-u*23;
+    const endY=f.dive?-39+u*52:(book?-98:-112)+u*(book?137:108);
+    // 前段亮弧横扫，后段随足尖折向下方，末端碎片沿挥击切线飞离。
+    c.globalCompositeOperation='source-over';
+    const startX=book?4:-96, startY=book?-308:-204;
+    const bend=(book?-116:103)*(1-.4*u);
+    for(let i=0;i<3;i++){
+      const x=startX+i*16,y=startY+i*9;
+      strokeRibbon(c,x,y,endX-x-i*12,endY-y+i*7,bend+i*14,i===0?24:6,ink,i===0?.94:.7);
+    }
+    c.globalCompositeOperation='lighter';
+    flare(c,endX,endY,49,ink[1],.47);
+    for(let i=0;i<7;i++){
+      const k=(u+i*.137)%1;
+      shard(c,f.kind,endX-130*k,endY+56*Math.sin(k*2.8)-60*k,3+3*k,i+u*5,ink);
+    }
+  }
+
   handArc(f){
+    if(f.move==='air') return this.airArc(f);
     const c=this.c, u=f.t/f.length, power=f.heavy, ink=f.ink;
     const reach=power?224:181;
-    c.translate(6,f.move==='air'?-122:-174);
+    c.translate(6,-174);
     c.globalCompositeOperation='source-over';
     c.globalAlpha*=.94;
     if(f.kind==='twin'||f.kind==='dash'){
@@ -612,6 +728,7 @@ class BattleView extends SpellArt {
       case 'spark':
         c.translate(f.vx*f.t, -f.vy*f.t+.28*f.t*f.t);
         c.rotate(Math.atan2(-f.vy+.56*f.t,f.vx));
+        if(f.close) c.scale(1-f.close*.4,1-f.close*.26);
         path(c,[0,-3,-47*inv,0,0,3,10,0],f.color);
         break;
       case 'dust':
@@ -623,6 +740,7 @@ class BattleView extends SpellArt {
         }
         c.scale(1,.2); circle(c,0,0,39+u*140,'#fff2dd',9*inv); break;
       case 'burst': {
+        if(f.close) c.scale(1-f.close*.24,1-f.close*.24);
         const r=(f.guarded?48:f.superHit?54:f.heavy?70:49)*(.72+u*.70);
         c.globalCompositeOperation='source-over';
         c.globalAlpha=inv*(f.guarded?.72:.84);

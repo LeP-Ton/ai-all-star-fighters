@@ -8,14 +8,14 @@ const {runInNewContext}=require('node:vm');
 const read=file=>readFileSync(join(__dirname,'..',file));
 const scripts=['roster','battle','motion','lighting','effects','render'].map(name=>read('src/'+name+'.js'));
 scripts.push(read('docs/duel/rehearsal.js'));
-const {BattleView,pose,fighters,showcases,spiritRect,motionAtlas,motionParts,moves,rehearsal,recordPerformance,performanceKeys}=runInNewContext(
-  scripts.join('\n')+'\n;({BattleView,pose,fighters,showcases,spiritRect,motionAtlas,motionParts,moves,rehearsal,recordPerformance,performanceKeys})'
+const {BattleView,pose,fighters,showcases,spiritRect,motionAtlas,motionParts,moves,stagedPair,footLift,rehearsal,recordPerformance,performanceKeys}=runInNewContext(
+  scripts.join('\n')+'\n;({BattleView,pose,fighters,showcases,spiritRect,motionAtlas,motionParts,moves,stagedPair,footLift,rehearsal,recordPerformance,performanceKeys})'
 );
 const view=()=>new BattleView({getContext(){}});
-test('十人各 64 张动作原画全部独立，源矩形、落脚点与画面尺寸有效',()=>{
+test('十人各 80 张动作原画全部独立，源矩形、落脚点与画面尺寸有效',()=>{
   assert.deepEqual(Object.keys(motionAtlas).sort(),Array.from(fighters,f=>f.id).sort());
   for(const [id,frames] of Object.entries(motionAtlas)){
-    assert.equal(frames.length,64);
+    assert.equal(frames.length,80);
     const spirit=read('assets/'+id+'-spirit.webp');
     const image={width:1+spirit.readUIntLE(24,3),height:1+spirit.readUIntLE(27,3)};
     assert.equal(spirit.toString('ascii',12,16),'VP8X');
@@ -142,6 +142,75 @@ test('五组剧场单人和同时必杀各自只触发一次，资源与段数�
       assert.equal(keys.includes(f.id+'-spirit'),active);
       assert.equal(reel.filter(r=>r.fx.some(fx=>fx.type==='summon'&&fx.side===side)).length,active?54:0);
       if(scene===f.id) assert.equal(reel.at(-1).match.p[side].hits,f.nova.hits.length);
+    }
+  }
+});
+
+test('五组腾空交锋用同一组按键，踢击、格挡、重击和收势各自对齐',()=>{
+  for(const [lead,,stage] of showcases){
+    const reel=recordPerformance(view(),'air',lead);
+    const game=rehearsal('air',lead),keys=performanceKeys('air',game.roster,{id:stage});
+    assert.equal(reel.length,288);
+    assert.ok(!keys.some(k=>k.endsWith('-spirit')||['fire','spells-set'].includes(k)));
+    for(const [t,event,side] of [[43,'jump',0],[68,'block',0],[84,'land',0],[119,'jump',1],[145,'hit',1],[164,'land',1],[227,'hit',0]]){
+      assert.ok(reel[t].match.events.some(e=>e.type===event&&e.side===side),`${lead} ${t}`);
+    }
+    for(const [t,side,land] of [[68,0,84],[145,1,164]]){
+      const frames=reel.slice(t,land+5).map(({match:m})=>pose(m.p[side],m));
+      assert.equal(frames[0],game.roster[side].id==='seed'?69:70);
+      assert.ok([71,72,73,74,75,39].every(i=>frames.includes(i)),lead);
+      const burst=reel[t].fx.find(e=>e.type==='burst');
+      const target=reel[t].match.p[1-side];
+      assert.ok(burst.y-target.y>190 && burst.y-target.y<=255);
+      assert.ok(Math.abs(target.x-burst.x)>15);
+    }
+    const held=reel[242].match;
+      assert.equal(pose(held.p[0],held),78);
+    assert.ok(reel.at(-1).match.p.every(p=>!p.move&&!p.y&&!p.stun));
+  }
+});
+
+test('十人新原画均有播放路径，低空、上升、落地和各类收招没有越界',()=>{
+  for(const [lead] of showcases){
+    const game=rehearsal('duel',lead);
+    for(const p of game.p){
+      const poses=new Set();
+      for(const move of ['light','follow','heavy','finish','skill','ult','air']){
+        p.move=move;
+        for(p.age=0;p.age<moves[move].length;p.age++) poses.add(pose(p,game));
+      }
+      p.move='';
+      for(let i=0;i<38;i++){
+        p.y=Math.max(1,(i+1)*(22.4-.59*i));p.vy=22.4-(i+1)*1.18;
+        const index=pose(p,game);
+        assert.ok(p.y+footLift(p,index)>0);
+        poses.add(index);
+      }
+      p.y=p.vy=0;
+      for(p.landing=5;p.landing>0;p.landing--) poses.add(pose(p,game));
+      for(let i=64;i<80;i++) assert.ok(poses.has(i),p.info.id+' '+i);
+      assert.ok([...poses].every(i=>motionAtlas[p.info.id][i]));
+    }
+  }
+});
+
+test('画面站位保持中心和左右关系，接近时距离单调，换边、远距和判定坐标不受影响',()=>{
+  for(const move of ['','heavy'])for(const y of [0,160,218]){
+    const game=rehearsal('air');
+    const [a,b]=game.p;
+    Object.assign(a,{move,y,age:13});
+    Object.assign(b,{move,age:13});
+    let last=-Infinity;
+    for(let d=-350;d<=350;d++){
+      a.x=800-d/2;b.x=800+d/2;
+      const [l,r]=stagedPair(game.p);
+      assert.equal(l.x+r.x,1600);
+      assert.equal(b.x-a.x,d);
+      assert.equal(Math.sign(r.x-l.x),Math.sign(d));
+      assert.ok(r.x-l.x>=last-1e-6,`${move} ${y} ${d}`);
+      if(Math.abs(d)===128)assert.ok(Math.abs(r.x-l.x)>=178);
+      if(Math.abs(d)>=330)assert.equal(r.x,b.x);
+      last=r.x-l.x;
     }
   }
 });

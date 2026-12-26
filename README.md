@@ -4,11 +4,19 @@
 
 十位 AI 拟人角色，三座魔法擂台。可以挑战三档电脑对手，和朋友共用键盘对战，也可以进入训练模式逐招练习。电脑对手在本地运行，无需账号或模型服务。
 
+## 腾空交锋
+
+[观看跳击和收招](https://lep-ton.github.io/ai-all-star-fighters/docs/duel/?duel=qwen&scene=air)　·　[查看同帧对比和十人跳击](docs/duel/腾空交锋.md)
+
+按 `W` 跳跃，离地后按 `J` 或 `K`。在剧场点「挡下跳击」看足尖与护盾接触，点「收势」看重击后的重心回移。此选段暂停时切换对战组合会保留帧号。
+
+[![Qwen 腾空踢击，Claude 斜举护盾](docs/duel/air.jpg)](https://lep-ton.github.io/ai-all-star-fighters/docs/duel/?duel=qwen&scene=air)
+
 ## 十人逐帧剧场
 
 [看四组新对战和关键帧](docs/duel/全阵容.md)　·　[打开剧场](https://lep-ton.github.io/ai-all-star-fighters/docs/duel/?duel=gpt&scene=both)　·　[直接选 GPT 对 Grok](https://lep-ton.github.io/ai-all-star-fighters/?duel=gpt)
 
-每名角色有 64 格动作和 8 格必杀幻灵。试试在「墨影反咒」处暂停，前进两帧，看 GLM 拦住 Kimi 的月刃。切换擂台能在同一帧比较月色、夕照和霓虹对人物与地板的影响。
+每名角色有 80 格动作和 8 格必杀幻灵。试试在「墨影反咒」处暂停，前进两帧，看 GLM 拦住 Kimi 的月刃。切换擂台能在同一帧比较月色、夕照和霓虹对人物与地板的影响。
 
 [![GPT 和 Grok 在星穹圣殿同时施放必杀](docs/duel/gpt-vs-grok.jpg)](https://lep-ton.github.io/ai-all-star-fighters/docs/duel/?duel=gpt&scene=both)
 
@@ -75,4 +83,4 @@ node tools/package.cjs
 
 打包命令会重新生成单文件发行版。角色与场景的生成方式见 [美术说明](docs/美术提示词.md)，工程约定见 [AGENTS.md](AGENTS.md)。
 
-动作补绘与施法图集见[全阵容美术记录](docs/会话3-美术提示词.md)、[千风与绯焰素材清单](docs/会话5-美术提示词.md)和[八人动作与分层场景](docs/会话6-美术提示词.md)。运行 `node tools/simulate.cjs 1` 复测普通档，编号 0 和 2 分别为简单与困难。追加 `--holdout` 使用独立随机序列复核，追加 `--quick` 可做小样本运行检查。
+动作补绘与施法图集见[全阵容美术记录](docs/会话3-美术提示词.md)、[千风与绯焰素材清单](docs/会话5-美术提示词.md)、[八人动作与分层场景](docs/会话6-美术提示词.md)和[腾空与收招](docs/会话7-美术提示词.md)。运行 `node tools/simulate.cjs 1` 复测普通档，编号 0 和 2 分别为简单与困难。追加 `--holdout` 使用独立随机序列复核，追加 `--quick` 可做小样本运行检查。

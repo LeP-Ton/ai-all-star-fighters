@@ -4,6 +4,7 @@
 function performanceInput(t,scene='duel',lead='qwen'){
   const [left,right]=showcase(lead);
   const a={},b={};
+  if(scene==='air') return airInput(t);
   if(scene!=='duel'){
     if(t===25){
       a.ult=scene===left||scene==='both';
@@ -30,6 +31,23 @@ function performanceInput(t,scene='duel',lead='qwen'){
   if(t===391) a.heavy=true;
   return [a,b];
 }
+// 两次跳入分别演示被挡和命中，最后一次重击完整播放回收。
+function airInput(t){
+  const a={},b={};
+  if(t>=10 && t<43){a.right=true;b.left=true;}
+  if(t>=43 && t<73) a.right=true;
+  if(t===43) a.jump=true;
+  if(t===64) a.light=true;
+  if(t>=57 && t<93) b.guard=true;
+  if(t>=94 && t<119) a.left=true;
+  if(t>=119 && t<150) b.left=true;
+  if(t===119) b.jump=true;
+  if(t===141) b.heavy=true;
+  if(t>=176 && t<213) a.right=true;
+  if(t===214) a.heavy=true;
+  return [a,b];
+}
+
 function pairInput(t,left){
   const a={},b={};
   const book=left==='glm',wave=left==='deepseek';
@@ -72,7 +90,7 @@ function rehearsal(scene,lead='qwen'){
   const roster=showcase(lead).slice(0,2).map(id=>fighters.find(f=>f.id===id));
   const game=new Battle({roster,mode:1});
   game.phase='fight';
-  if(scene!=='duel') for (const p of game.p) p.energy=100;
+  if(scene!=='duel' && scene!=='air') for (const p of game.p) p.energy=100;
   return game;
 }
 
@@ -80,7 +98,7 @@ function recordPerformance(view,scene,lead='qwen'){
   const battle=rehearsal(scene,lead),reel=[];
   const copy=arr=>arr.map(item=>({...item}));
   view.clear();
-  for(let t=0;t<(scene==='duel'?480:186);t++){
+  for(let t=0;t<(scene==='duel'?480:scene==='air'?288:186);t++){
     battle.step(performanceInput(t,scene,lead));
     view.advance(battle);
     const match={...battle,p:copy(battle.p),shots:copy(battle.shots),casters:[...battle.casters]};
@@ -98,6 +116,7 @@ function paintPerformance(view,snapshot){
 function performanceKeys(scene,roster,stage){
   const keys=[stage.id,...roster.map(f=>f.id+'-art'),...battleKeys(roster,stage)];
   return keys.filter(key=>{
+    if(scene==='air' && (key==='fire'||key==='spells-set')) return false;
     if(key.endsWith('-spirit')) return scene==='both'||key===scene+'-spirit';
     if(key==='fire') return scene!=='qwen';
     return true;

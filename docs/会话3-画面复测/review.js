@@ -8,7 +8,7 @@ const cache=new Map();
 function loadAsset(key){
   if(!cache.has(key)){
     const img=new Image();
-    img.src='../../assets/'+key+'.webp';
+    img.src=artSource(key,'../../');
     cache.set(key,img.decode().then(()=>img));
   }
   return cache.get(key);
