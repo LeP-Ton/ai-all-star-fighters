@@ -11,9 +11,17 @@ const url = file => {
 };
 function bundle() {
   const embedded = {};
-  for (const file of fs.readdirSync(path.join(root,'assets')).sort()) {
-    if (file.endsWith('.webp')) embedded[file.slice(0,-5)] = url(file);
+  // 使用对战清单作为发行版边界，留档的早期动作图不再随单文件重复分发。
+  const {runInNewContext}=require('node:vm');
+  const {fighters,stages,battleKeys}=runInNewContext(
+    ['roster','battle','motion'].map(id=>read('src/'+id+'.js')).join('\n')+'\n;({fighters,stages,battleKeys})'
+  );
+  const keys=new Set(fighters.map(f=>f.id+'-art'));
+  for(const stage of stages){
+    keys.add(stage.id);
+    for(const id of battleKeys(fighters,stage)) keys.add(id);
   }
+  for(const key of [...keys].sort()) embedded[key]=url(key+'.webp');
   const scripts = [];
   const css = read('src/style.css').replace('url(../assets/sky.webp)','var(--night-sky)');
   const html = read('index.html')

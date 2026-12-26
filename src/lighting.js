@@ -9,8 +9,15 @@ const materials={
 const windInk=['#164cbe','#49deff','#eeffff'];
 const fireInk=['#c22814','#ff9743','#fff6aa'];
 
+const palettes={
+  qwen:windInk,claude:fireInk,
+  gpt:['#5d27ce','#bf8bff','#fff6bf'],gemini:['#753deb','#ff88ea','#ceffff'],
+  grok:['#590738','#fa225b','#ffdcad'],deepseek:['#0b52c4','#28dafe','#f4ffff'],
+  glm:['#421473','#cf76ff','#ffe2ae'],kimi:['#6533ba','#c1acff','#fff2ac'],
+  wenxin:['#005e76','#27e5be','#fff7cd'],seed:['#5d35dd','#28faff','#fff5ff']
+};
 function inkFor(id){
-  return id==='qwen'?windInk:fireInk;
+  return palettes[id];
 }
 function petal(c,x,y,r,a){
   c.save();
@@ -39,12 +46,52 @@ function strokeRibbon(c,x,y,dx,dy,bend,thickness,inks,opacity=1){
 }
 
 class StageArt {
+  skyline(t,sky){
+    const c=this.c;
+    c.save();
+    c.globalCompositeOperation='lighter';
+    if(sky){
+      // 星轨与月轮同层。让星芒沿金环慢慢移动，不穿过战斗区域。
+      for(let i=0;i<4;i++){
+        const a=t*.108+Math.PI*i/2;
+        const x=801+Math.cos(a)*186,y=224+Math.sin(a)*185;
+        diamond(c,x,y,6+3*Math.sin(a*9),'#fff6d7');
+        flare(c,x,y,27,'#ffe39b',.51);
+      }
+      flare(c,794,557,291,'#ffd7a3',.18);
+    }else{
+      for(let i=0;i<4;i++){
+        const x=((t*(67+i*23)+i*397)%1840)-120,y=325+i*44-x*.049;
+        const ink=i%2?palettes.seed:palettes.gemini;
+        strokeRibbon(c,x-53,y+3,58,-3,0,3,ink,.82);
+        flare(c,x,y,10,ink[1],.67);
+      }
+      flare(c,1264,282,86,'#f357ce',.21+.09*Math.sin(t*3));
+    }
+    c.restore();
+  }
+
+  ripples(t){
+    const c=this.c;
+    c.save();
+    for(let i=0;i<32;i++){
+      const u=(t*(1.5+i%4*.2)+i*.67)%1;
+      c.globalAlpha=.44*(1-u);
+      c.strokeStyle=i%3?'#86faff':'#ff9dff';
+      c.lineWidth=1.7-u;
+      c.beginPath();
+      c.ellipse((i*433+57)%1600,715+(i*71)%177,3+21*u,1+2*u,0,0,TAU);
+      c.stroke();
+    }
+    c.restore();
+  }
+
   scenery(t,focus,half){
     const c=this.c,garden=this.stage.id==='garden';
     const offset=rate=>focus-clamp(800+(focus-800)*rate,half,1600-half);
     // 远山、花枝和栏杆视差独立。近景两端约束在原图内，靠墙时不会出现黑边。
     c.save();
-    c.translate(offset(garden ? .14 : .43),0);
+    c.translate(offset(.14),0);
     if(garden){
       c.drawImage(this.sprites['garden-ridge'],-10,-7,1620,914);
       flare(c,797,433,195,'#ffca6e',.19+Math.sin(t*1.2)*.038);
@@ -61,7 +108,21 @@ class StageArt {
         c.lineTo(x+10,637);c.lineTo(x+13,652);
       }
       c.clip();c.drawImage(this.background,-10,-7,1620,914);c.restore();
-    } else c.drawImage(this.background,-10,-7,1620,914);
+    } else {
+      const sky=this.stage.id==='sky',layers=stageLayers[this.stage.id];
+      c.drawImage(this.sprites[layers[0]],-10,-7,1620,914);
+      this.skyline(t,sky);
+      c.translate(offset(.60)-offset(.14),0);
+      c.drawImage(this.sprites[layers[1]],-10,-7,1620,914);
+      c.translate(offset(.91)-offset(.60),0);
+      // 地板保留选人画面的原始透视，裁口藏在柱脚或霓虹灯带的下沿。
+      c.save();
+      const cut=sky?696:688;
+      c.beginPath();c.rect(-10,cut,1620,914-cut);c.clip();
+      c.drawImage(this.background,-10,-7,1620,914);
+      if(!sky) this.ripples(t);
+      c.restore();
+    }
     c.fillStyle=gradient(c,0,900,['#080a3c70','#10163412','#12072523','#100d3345','#090c2859']);
     c.fillRect(-10,-7,1620,914);
     this.weather(t);
@@ -89,19 +150,26 @@ class StageArt {
     for(const s of match.shots){
       if(s.delay||!s.age) continue;
       const id=match.p[s.owner].info.id;
-      if(s.kind==='fan') light(s.x,FLOOR-s.y,windInk,.88,245);
-      if(s.kind==='nova' && motionAtlas[id]) light(s.x,FLOOR-s.y,inkFor(id),.48,276);
+      if(s.kind==='pillar') continue;
+      const strength=s.kind==='nova'?.42:s.kind==='burst'?.62:s.kind==='trap'?.53:.88;
+      light(s.x,FLOOR-s.y,inkFor(id),strength,Math.min(276,145+s.radius*1.85));
     }
     for(const f of this.fx){
       if(f.type==='flame') light(f.x,FLOOR-145,fireInk,Math.min(1,(f.t+1)*.38,(20-f.t)*.12),405);
       if(f.type==='burst' && f.ink) light(f.x,FLOOR-f.y,f.ink,.68*(1-f.t/f.length),222);
     }
     for(const p of match.p){
-      if(!motionAtlas[p.info.id]) continue;
+      if(p.counter) light(p.x+p.dir*98,FLOOR-146,inkFor('glm'),.84,202);
       if(p.move==='skill'||p.move==='ult'){
         const u=p.age/moves[p.move].length;
-        light(p.x+73*p.dir,FLOOR-184,inkFor(p.info.id),Math.sin(u*Math.PI)*.63,228);
+        const dash=p.info.spell==='dash'&&p.move==='skill';
+        light(p.x+(dash?-43:73)*p.dir,FLOOR-(dash?107:184),inkFor(p.info.id),Math.sin(u*Math.PI)*(dash?.91:.63),228);
       }
+    }
+    // 连射时邻近的光斑会相加。压低同一位置的亮度，轮廓和台面都保留纹理。
+    for(const l of lights){
+      const neighbors=lights.filter(q=>q!==l&&Math.abs(q.x-l.x)<132&&Math.abs(q.y-l.y)<164);
+      l.amount/=1+.32*neighbors.length;
     }
     this.lights=lights;
     c.save();
@@ -110,6 +178,15 @@ class StageArt {
       flare(c,x,y,reach,ink[0],amount*.36);
       c.save();c.translate(x,FLOOR+9);c.scale(1,.21);
       flare(c,0,0,reach*.96,ink[1],amount*.68*mat.shine);
+      if(this.stage.id==='city'){
+        for(let j=1;j<=5;j++){
+          const dx=Math.sin(j*7+this.frame*.13)*41;
+          c.globalAlpha=amount*.29;
+          c.fillStyle=j%3?ink[1]:ink[2];
+          c.fillRect(dx-56,j*71,112/j,10);
+        }
+        c.globalAlpha=1;
+      }
       c.scale(.56,1.5);
       flare(c,0,0,reach*.57,ink[2],amount*.36*mat.shine);
       c.restore();

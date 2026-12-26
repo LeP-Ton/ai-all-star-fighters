@@ -26,7 +26,7 @@ function showFrame(requested){
   timebar.value=index;
   byId('timing').textContent=`${index} / ${reel.length-1} 帧`;
   const [a,b]=match.p;
-  byId('readout').textContent=`原画 ${pose(a,match)+1} / ${motionAtlas[a.info.id] ? 64 : 22}　·　${b.info.name} 剩余体力 ${b.hp}　·　${a.hits} 次命中`;
+  byId('readout').textContent=`原画 ${pose(a,match)+1} / ${motionAtlas[a.info.id].length}　·　${b.info.name} 剩余体力 ${b.hp}　·　${a.hits} 次命中`;
 }
 function pauseFilm(){
   cancelAnimationFrame(frameId);

@@ -1,7 +1,61 @@
 'use strict';
 
 const $=id=>document.getElementById(id);
-const marks=[
+const selector=$('pair');
+for(const [a,b] of showcases){
+  const names=[a,b].map(id=>fighters.find(f=>f.id===id).name);
+  selector.add(new Option(names.join('  ×  '),a));
+}
+const params=new URLSearchParams(location.search);
+selector.value=(showcase(params.get('duel'))||showcases[0])[0];
+function selectCast(){
+  const [left,right,stage,title]=showcase(selector.value);
+  const [a,b]=[left,right].map(id=>fighters.find(f=>f.id===id));
+  document.title=`${title} · ${a.name} 对 ${b.name} ｜ AI 全明星格斗`;
+  $('title').textContent=title;$('left').textContent=a.name;$('right').textContent=b.name;
+  $('stage').value=stage;
+  $('cinema').style.backgroundImage='url('+(left==='qwen'?'poster':left)+'.webp)';
+  $('cinema').classList.add('preview');
+  $('screen').setAttribute('aria-label',`${a.name} 与 ${b.name} 的实机对战演示`);
+  for(const [button,f] of [[$('soloA'),a],[$('soloB'),b]]){
+    button.dataset.scene=f.id;
+    button.textContent=f.ultimate.split(' · ').at(-1);
+  }
+}
+selectCast();
+if(stages.some(s=>s.id===params.get('stage'))) $('stage').value=params.get('stage');
+const opening=[
+  [0,'跑近','对照两人的跑姿、落脚和衣摆。可切换场地观察轮廓光。'],
+  [67,'格挡','二号位提前防守，观察格挡前后手势和脚下的重心变化。'],
+  [103,'完美格挡','一号位迎着重击及时防守，体力没有损失。']
+];
+const chase=[
+  [311,'冲刺','压低重心后蹬地，残影随位移消散。'],
+  [369,'空中追击','腾跃后出击，留意发尾、衣摆和落地姿势。'],
+  [416,'重击','接触瞬间停顿，收招后回到待机。']
+];
+const highlights={
+  gpt:[...opening,
+    [185,'星核脉冲','金色星环绕着晶核旋转，紫色反光沿台面移动。'],
+    [249,'夜翼突袭','Grok 贴地突进，绯色蝠翼从身后掠过。第 253 帧命中。'],...chase],
+  gemini:[...opening,
+    [198,'双子流光','两颗流星沿不同高度移动，第二颗的飞行速度更快。'],
+    [293,'超频节拍','SEED 的三枚音符依次命中。观察音符间的间隔和波形尾迹。'],
+    [346,'冲刺','Gemini 在硬直结束后冲刺回到近距离。'],
+    [384,'爪击','短促的三道爪痕标记轻击起点。'],
+    [400,'追击','第二击衔接后撤步蓄力，最后用重击击退对方。']],
+  deepseek:[...opening,
+    [190,'鲸落潮汐','浪尖朝前，泡沫和水线留在脚下。注意命中后的击退距离。'],
+    [255,'落笔','笔尖指向地面，收拢的墨环标出布阵位置。'],
+    [279,'生花','墨莲展开后才有定身效果。阵心停在落笔处。'],
+    [337,'定身','DeepSeek 闯入墨印，动作被打断。'],
+    [416,'重击','恢复行动后，DeepSeek 俯身将对手击飞。']],
+  glm:[...opening,
+    [172,'弦月升华','Kimi 从低处挥起月刃，沿斜线升空。'],
+    [181,'墨影反咒','GLM 以秘典张开结界。第 183 帧拦住月刃。'],
+    [193,'反击','反咒成功后直接打出更大的黑曜石，和普通墨弹的速度不同。'],...chase]
+};
+const originalMarks=[
   [0,'跑近','留意两人的步幅、发尾和裙摆。折扇与法典随身体移动。'],
   [66,'举书格挡','Claude 抬起法典顶住合扇轻击，体力减少 7。'],
   [100,'完美格挡','Qwen 用扇面卸掉重击。完美格挡没有损失体力。'],
@@ -14,8 +68,8 @@ const marks=[
 const summonMarks=[
   [0,'起手','满能量起手，观察必杀切入时的手部动作。'],
   [49,'特写','单人必杀与同时发动时分别使用独立特写和双人对切。'],
-  [97,'展翼','幻灵处于角色身后。前方的弹道显示各自的攻击节奏。'],
-  [121,'余势','羽翎和余焰逐渐散去。召唤动画不会额外造成伤害。']
+  [97,'幻灵显形','幻灵处于角色身后。前方的弹道显示各自的攻击节奏。'],
+  [121,'余势','光迹与碎片逐渐散去。召唤动画不会额外造成伤害。']
 ];
 const assets=new Map();
 function fetchArt(id){
@@ -26,7 +80,7 @@ function fetchArt(id){
   }
   return assets.get(id);
 }
-let scene='duel',reel=[],view,raf=0;
+let scene='duel',reel=[],view,raf=0,cues;
 const range=$('seek'),play=$('play'),controls=$('controls');
 function show(t){
   if(!view) return;
@@ -34,7 +88,6 @@ function show(t){
   paintPerformance(view,reel[t]);
   range.value=t;
   $('counter').textContent=`${t} / ${range.max} 帧`;
-  const cues=scene==='duel'?marks:summonMarks;
   const active=cues.filter(cue=>cue[0]<=t).pop();
   if($('note').textContent===active[2]) return;
   $('note').textContent=active[2];
@@ -63,8 +116,14 @@ async function prepare(position,playing){
   controls.disabled=true;loading.hidden=false;loading.disabled=true;
   loading.onclick=null;
   const stage=stages.find(s=>s.id===$('stage').value);
-  const roster=rehearsal(scene).roster;
+  const lead=selector.value,roster=rehearsal(scene,lead).roster;
+  cues=scene==='duel'?(highlights[lead]||originalMarks):summonMarks;
   const keys=performanceKeys(scene,roster,stage);
+  const query='?duel='+lead+'&stage='+stage.id;
+  $('enter').href='../../index.html'+query;
+  if(location.protocol!=='file:') history.replaceState(null,'',query+(scene==='duel'?'':'&scene='+scene));
+  // 切组后释放不再使用的图集，移动端不常驻十人的解码表面。
+  for(const id of assets.keys()) if(!keys.includes(id)) assets.delete(id);
   let sprites,done=0,failed=false;
   const progress=()=>{ loading.textContent=`正在载入原画　${done} / ${keys.length}` };
   progress();
@@ -85,10 +144,10 @@ async function prepare(position,playing){
   }
   const portraits=Object.fromEntries(roster.map(f=>[f.id,sprites[f.id+'-art']]));
   view=new BattleView($('screen'),stage,sprites[stage.id],sprites,portraits,['1P','2P'],{shake:false});
-  reel=recordPerformance(view,scene);
+  reel=recordPerformance(view,scene,lead);
   range.max=reel.length-1;
   $('beats').replaceChildren();
-  for(const [t,name] of scene==='duel'?marks:summonMarks){
+  for(const [t,name] of cues){
     const button=document.createElement('button');
     button.textContent=name;button.value=t;
     button.onclick=()=>locate(t);
@@ -96,9 +155,14 @@ async function prepare(position,playing){
   }
   $('note').textContent='';
   show(position);
+  $('cinema').classList.remove('preview');
   controls.disabled=false;loading.hidden=true;
   if(playing) resume();
 }
+selector.onchange=()=>{
+  selectCast();
+  document.querySelector('[data-scene="duel"]').click();
+};
 play.onclick=()=>raf?pause():resume();
 $('screen').onclick=()=>{if(!controls.disabled)play.click()};
 $('previous').onclick=()=>locate(+range.value-1);
@@ -119,4 +183,9 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden) pause()});
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-prepare(reduced?192:0,!reduced);
+const selectedScene=params.get('scene');
+if(selectedScene==='both'||selectedScene&&[$('soloA').dataset.scene,$('soloB').dataset.scene].includes(selectedScene)){
+  scene=selectedScene;
+  for(const el of document.querySelectorAll('[data-scene]')) el.setAttribute('aria-pressed',el.dataset.scene===scene);
+}
+prepare(reduced?(scene==='duel'?192:97):0,!reduced);

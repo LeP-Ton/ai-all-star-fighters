@@ -4,13 +4,21 @@
 
 十位 AI 拟人角色，三座魔法擂台。可以挑战三档电脑对手，和朋友共用键盘对战，也可以进入训练模式逐招练习。电脑对手在本地运行，无需账号或模型服务。
 
-## 千风与绯焰
+## 十人逐帧剧场
 
-[八秒交锋与双人必杀](https://lep-ton.github.io/ai-all-star-fighters/docs/duel/)　·　[直接选择 Qwen 对 Claude](https://lep-ton.github.io/ai-all-star-fighters/?duel=qwen)　·　[查看同帧对比](docs/duel/README.md)
+[看四组新对战和关键帧](docs/duel/全阵容.md)　·　[打开剧场](https://lep-ton.github.io/ai-all-star-fighters/docs/duel/?duel=gpt&scene=both)　·　[直接选 GPT 对 Grok](https://lep-ton.github.io/ai-all-star-fighters/?duel=gpt)
 
-Qwen 开扇引风，Claude 翻书召火。两人各有 64 张动作原画，飞扇折返和火柱会照亮人物与地板。逐帧剧场可切换三座擂台，慢放或拖动时间轴查看出招、命中与收势。
+每名角色有 64 格动作和 8 格必杀幻灵。试试在「墨影反咒」处暂停，前进两帧，看 GLM 拦住 Kimi 的月刃。切换擂台能在同一帧比较月色、夕照和霓虹对人物与地板的影响。
 
-[![Qwen 和 Claude 在樱落天阁同时施放必杀](docs/duel/cover.jpg)](https://lep-ton.github.io/ai-all-star-fighters/docs/duel/)
+[![GPT 和 Grok 在星穹圣殿同时施放必杀](docs/duel/gpt-vs-grok.jpg)](https://lep-ton.github.io/ai-all-star-fighters/docs/duel/?duel=gpt&scene=both)
+
+| 对战组合 | 观察重点 | 直接试玩 |
+| --- | --- | --- |
+| [GPT × Grok](https://lep-ton.github.io/ai-all-star-fighters/docs/duel/?duel=gpt) | 星核脉冲与蝠翼突袭 | [星穹圣殿](https://lep-ton.github.io/ai-all-star-fighters/?duel=gpt) |
+| [Gemini × SEED](https://lep-ton.github.io/ai-all-star-fighters/docs/duel/?duel=gemini) | 双星追击与三发音符 | [霓虹之巅](https://lep-ton.github.io/ai-all-star-fighters/?duel=gemini) |
+| [DeepSeek × 文心一言](https://lep-ton.github.io/ai-all-star-fighters/docs/duel/?duel=deepseek) | 巨浪推进与落笔生花 | [樱落天阁](https://lep-ton.github.io/ai-all-star-fighters/?duel=deepseek) |
+| [GLM × Kimi](https://lep-ton.github.io/ai-all-star-fighters/docs/duel/?duel=glm) | 秘典反击与上升月刃 | [星穹圣殿](https://lep-ton.github.io/ai-all-star-fighters/?duel=glm) |
+| [Qwen × Claude](https://lep-ton.github.io/ai-all-star-fighters/docs/duel/?duel=qwen) | 回风流扇与火柱落点 | [樱落天阁](https://lep-ton.github.io/ai-all-star-fighters/?duel=qwen) |
 
 ## 开始游戏
 
@@ -67,4 +75,4 @@ node tools/package.cjs
 
 打包命令会重新生成单文件发行版。角色与场景的生成方式见 [美术说明](docs/美术提示词.md)，工程约定见 [AGENTS.md](AGENTS.md)。
 
-动作补绘与施法图集见[全阵容美术记录](docs/会话3-美术提示词.md)和[千风与绯焰素材清单](docs/会话5-美术提示词.md)。运行 `node tools/simulate.cjs 1` 复测普通档，编号 0 和 2 分别为简单与困难。追加 `--holdout` 使用独立随机序列复核，追加 `--quick` 可做小样本运行检查。
+动作补绘与施法图集见[全阵容美术记录](docs/会话3-美术提示词.md)、[千风与绯焰素材清单](docs/会话5-美术提示词.md)和[八人动作与分层场景](docs/会话6-美术提示词.md)。运行 `node tools/simulate.cjs 1` 复测普通档，编号 0 和 2 分别为简单与困难。追加 `--holdout` 使用独立随机序列复核，追加 `--quick` 可做小样本运行检查。

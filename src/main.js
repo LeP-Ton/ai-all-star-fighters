@@ -80,10 +80,12 @@ function sceneFor(stageInfo) {
 }
 function init() {
   // 演示页链接直接选好双方和场地，保留玩家自己的模式、难度和音量。
-  if (new URLSearchParams(location.search).get('duel')==='qwen') {
-    selected[0]=fighters.findIndex(f=>f.id==='qwen');
-    selected[1]=fighters.findIndex(f=>f.id==='claude');
-    stage=stages.findIndex(s=>s.id==='garden');
+  const params=new URLSearchParams(location.search),id=params.get('duel'),pair=showcase(id);
+  if(pair){
+    selected[0]=fighters.findIndex(f=>f.id===id);
+    selected[1]=fighters.findIndex(f=>f.id===(id===pair[0]?pair[1]:pair[0]));
+    const requested=stages.find(s=>s.id===params.get('stage'));
+    stage=stages.findIndex(s=>s.id===(requested?.id||pair[2]));
   }
   $$('[data-icon]').forEach(el => el.innerHTML = icon(el.dataset.icon));
   $('#modes').innerHTML = modes.map((name,i) =>
@@ -280,7 +282,10 @@ function showKeys() {
 // 网页首局只请求上场角色的图集。命中火花在第三张特效图上，所有对局均需要。
 function battleImages(roster,stageInfo) {
   const images=new Set([sceneFor(stageInfo),...roster.map(f=>portraits[f.id])]);
-  for (const id of battleKeys(roster,stageInfo)) images.add(sprites[id] ??= art(id));
+  // 换人后只保留本局图集的强引用，避免十人的高清解码表面在移动端累积。
+  const keys=battleKeys(roster,stageInfo);
+  for(const id of Object.keys(sprites)) if(!keys.has(id)) delete sprites[id];
+  for (const id of keys) images.add(sprites[id] ??= art(id));
   return [...images];
 }
 

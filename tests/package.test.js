@@ -15,9 +15,10 @@ test('单文件发行版内嵌全部图片、脚本和样式，脚本能够编�
   assert.doesNotThrow(() => new Script(script));
   const encoded = script.slice(script.indexOf('const embedded = ')+17, script.indexOf(';\ndocument.documentElement'));
   const images = JSON.parse(encoded);
-  const required = [...fighters.flatMap(f=>[f.id,f.id+'-art',f.id+'-action',f.signature]),...stages.map(s=>s.id),'magic0','magic1','magic2','fire'];
-  required.push('garden-ridge','garden-bough');
-  for(const id of ['qwen','claude']) for(const part of ['flow','strike','leap','cast','spirit']) required.push(id+'-'+part);
+  const required=[...fighters.map(f=>f.id+'-art'),...stages.map(s=>s.id),'magic0','magic1','magic2','fire','spells-set',
+    'garden-ridge','garden-bough','sky-distance','sky-arches','city-distance','city-rig'];
+  for(const {id} of fighters) for(const part of ['flow','strike','leap','cast','spirit']) required.push(id+'-'+part);
+  assert.deepEqual(Object.keys(images).sort(),required.sort());
   for (const id of required) {
     const asset = fs.readFileSync(path.join(__dirname,'..','assets',id+'.webp'));
     assert.ok(asset.equals(Buffer.from(images[id].split(',')[1],'base64')),id);

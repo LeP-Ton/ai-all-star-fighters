@@ -73,40 +73,9 @@ function seal(c,x,y,r,color,spin) {
   c.restore();
 }
 
-// 三组图集按逻辑帧切换。以位移驱动步伐，避免命中停顿时原地踏步。
-const footfalls = [1,9,10,11];
-const pivots = [.59,.59,.62,.61,.61,.54,.53,.5,.5,.59,.58,.58,.55,.55,.55,.59,.51,.49];
-function pose(p,match) {
-  if(motionAtlas[p.info.id]) return motionPose(p,match);
-  if (!p.hp) return p.y || p.vy ? 5 : 17;
-  if (match.phase === 'over' && match.winner === p.side && match.age > 25) return 8;
-  if (p.stun) return 5;
-  if (p.guarding) return 4;
-  if (p.counter) return p.age<5 ? 18 : 19;
-  const t = p.age;
-  switch (p.move) {
-    case 'dash': return t < 12 ? 2 : 13;
-    case 'air': return t < 4 ? 3 : t <= 16 ? 16 : 3;
-    case 'light': return t < 3 ? 13 : t < 10 ? 6 : t < 14 ? 13 : 0;
-    case 'follow': return t < 4 ? 12 : t < 12 ? 7 : t < 16 ? 14 : 13;
-    case 'heavy': case 'finish': {
-      const d = t-moves[p.move].start;
-      return d < -5 ? 12 : d < -1 ? 13 : d < 9 ? 7 : d < 15 ? 14 : d < 21 ? 13 : 0;
-    }
-    case 'ult': return t < 4 ? 18 : t < 9 ? 19 : t < 33 ? 20 : t < 46 ? 21 : 18;
-    case 'skill':
-      if (p.info.spell === 'dash') return t < 5 ? 12 : t < 16 ? 2 : t < 24 ? 7 : 14;
-      if (p.info.spell === 'counter') return t < 29 ? 20 : 21;
-      return t < 5 ? 18 : t < 12 ? 19 : t < 26 ? 20 : 21;
-    default:
-      if (p.y) return 3;
-      if (p.landing) return 15;
-      if (p.walk) return footfalls[Math.floor(p.stride/39)%4];
-      return 0;
-  }
-}
+const pose=motionPose;
 
-class BattleView extends StageArt {
+class BattleView extends SpellArt {
   constructor(canvas,stage,background,sprites,portraits,labels,prefs) {
     super();
     this.surfaces=[];
@@ -125,7 +94,11 @@ class BattleView extends StageArt {
     this.zoom = 1;
     this.frame = 0;
   }
-  add(effect,length) { this.fx.push({ ...effect, t:0, length }); }
+  add(effect,length) {
+    // 反击会在技能名消失前触发，同侧的成功提示接替上一条。
+    if(effect.type==='tip') this.fx=this.fx.filter(f=>f.type!=='tip'||f.side!==effect.side);
+    this.fx.push({ ...effect, t:0, length });
+  }
   advance(match) {
     this.frame++;
     const [a,b] = match.p;
@@ -135,18 +108,18 @@ class BattleView extends StageArt {
     this.fx = this.fx.filter(f => ++f.t < f.length);
     for (const e of match.events) {
       const p = match.p[e.side], color = p.info.color;
-      const ink=motionAtlas[p.info.id] ? inkFor(p.info.id) : null;
+      const ink=inkFor(p.info.id);
       if (e.type==='cast' && e.kind==='pillar') {
         this.add({...e,type:'flame'},20);
       } else if (e.type === 'cast' && e.kind === 'nova' && e.wave === 0) {
         // 多段伤害共用一次召唤，近身命中时也要保留完整的出场动画。
         const distance = Math.abs(match.p[1-p.side].x - p.x);
-        this.add({ ...e, type:'summon', speed:p.info.nova.speed, color, distance, index:fighters.indexOf(p.info) },54);
+        this.add({ ...e, type:'summon', speed:p.info.nova.speed, distance, index:fighters.indexOf(p.info) },54);
       } else if (e.type === 'hit' || e.type === 'block' || e.type === 'parry') {
         const hit = e.type === 'hit';
         const hue = hit ? (e.heavy ? '#ffbe53' : color) : '#80edff';
         this.shake = hit ? (e.heavy ? 9 : 4) : 2;
-        this.add({ ...e, type:'burst',color:hue,ink:hit?ink:null, guarded:!hit },12);
+        this.add({ ...e, type:'burst',color:hue,ink:hit||e.counter?ink:null, guarded:!hit },12);
         for(let i=0;i<(e.heavy?13:7);i++) {
           const angle = Math.random()*TAU, v = Math.random()*9+4;
           this.add({ type:'spark', x:e.x, y:e.y, vx:Math.cos(angle)*v, vy:Math.sin(angle)*v, color:i%3?hue:'#ffffff' },9+Math.random()*9);
@@ -157,7 +130,7 @@ class BattleView extends StageArt {
             message:e.counter?'反咒成功':'完美格挡'},31);
         }
       } else if (e.type === 'arc') {
-        this.add({...e,color,ink,move:p.move},12);
+        this.add({...e,color,ink,kind:p.info.spell,move:p.move},12);
       } else if (['jump','land','dash'].includes(e.type)) {
         this.add({...e,type:'dust',ink},18);
       } else if (e.type === 'skill') {
@@ -212,7 +185,8 @@ class BattleView extends StageArt {
     for (const s of match.shots) if(s.kind!=='nova') this.shot(s,match.p[s.owner].info);
     for (const f of this.fx) if (!['ghost','summon','flame'].includes(f.type)) this.effect(f);
     this.nearField(t);
-    for (const p of match.p) if (p.hp) this.tag(p);
+    const spread=summons.reduce((v,f)=>Math.max(v,Math.min(1,(f.t+1)/10,(f.length-f.t)/10)),0);
+    for (const p of match.p) if (p.hp) this.tag(p,spread);
     c.restore();
     this.hud(match);
     if (match.cinema) this.cutin(match);
@@ -240,7 +214,7 @@ class BattleView extends StageArt {
         c.fillStyle = '#ffd2e3'; c.beginPath(); c.ellipse(x+18*Math.sin(y*.01),y,s.size*1.75,s.size*.65,t+s.y,0,TAU); c.fill();
       } else if (this.stage.id==='city') {
         c.fillStyle=this.stage.particle;
-        c.fillRect(x,y,s.size*.42,s.size*1.9);
+        c.fillRect(x,(y+t*(188+s.speed*7))%900,.65+s.size*.1,s.size*3.5);
       } else diamond(c,x,y,s.size*.8,this.stage.particle);
     }
     c.globalAlpha=1;
@@ -274,21 +248,11 @@ class BattleView extends StageArt {
 
   frameArt(p,index) {
     const info=p.info;
-    if(motionAtlas[info.id]){
-      const [sx,sy,sw,sh,pivot,h]=motionAtlas[info.id][index];
-      const sheet=this.sprites[info.id+'-'+motionParts[Math.floor(index/16)]];
-      const texture=this.mirror && p.side ? this.alternate(sheet,4) : sheet;
-      const scale=h/sh;
-      return {texture,rect:[sx,sy,sw,sh],x:-pivot*scale,w:sw*scale,h};
-    }
-    const sheet=atlas[info.id], rect=sheet[index];
-    const extra=index>=9, signature=index>=18;
-    const source=this.sprites[signature ? info.signature : info.id+(extra?'-action':'')];
-    const pivot=signature ? spellPivots[info.id][index-18] : pivots[index];
-    const scale=(signature ? 300 : extra ? 297 : 303)*info.scale/sheet[signature?18:extra?9:0][3];
-    const w=rect[2]*scale, h=rect[3]*scale;
-    const texture=this.mirror && p.side ? this.alternate(source,signature?2:3) : source;
-    return {texture, rect, x:-w*pivot, w, h};
+    const [sx,sy,sw,sh,pivot,h]=motionAtlas[info.id][index];
+    const sheet=this.sprites[info.id+'-'+motionParts[Math.floor(index/16)]];
+    const texture=this.mirror && p.side ? this.alternate(sheet,4) : sheet;
+    const scale=h/sh;
+    return {texture,rect:[sx,sy,sw,sh],x:-pivot*scale,w:sw*scale,h};
   }
 
   // 玻璃台面比木地板反光强。每侧只缓存当前姿势足下的一小段倒影，跳起时与脚分离。
@@ -343,27 +307,17 @@ class BattleView extends StageArt {
     const c=this.c, info=p.info;
     const art=this.frameArt(p,index);
     const {texture,rect,x,w,h}=art;
-    const extended=!!motionAtlas[info.id];
-    const hue=this.mirror ? sides[p.side] : info.color;
     c.save();
     c.translate(Math.round(p.x),Math.round(FLOOR-p.y-footLift(p,index)));
     c.scale(p.dir,1);
     c.globalAlpha=alpha;
-    if (extended && alpha===1) this.charge(p,index);
-    if (!extended && (p.move==='skill' && p.age<12 || p.move==='ult' && p.age<34)) {
-      c.save();
-      c.globalCompositeOperation='lighter';
-      flare(c,0,-148,203,info.glow,.47);
-      c.globalAlpha*=.68;
-      seal(c,0,-155,146,hue,this.frame*.05);
-      c.restore();
-    }
+    if(alpha===1) this.charge(p,index);
     if (p.move==='heavy' && p.age<13) {
       const u=(p.age+1)/13;
       c.save();
       c.translate(-76+u*60,-178);
       c.globalAlpha=u*.8;
-      flare(c,0,0,72,'#ffa83a');
+      flare(c,0,0,72,inkFor(info.id)[1]);
       c.rotate(-u);
       diamond(c,0,0,12+u*18,'#fff1aa');
       c.restore();
@@ -372,27 +326,25 @@ class BattleView extends StageArt {
     if (this.mirror) {
       c.shadowColor=sides[p.side]; c.shadowBlur=6;
     }
-    if (extended && alpha===1) this.illuminated(p,art,index);
-    else {
-      if (p.flash>2) c.filter='brightness(1.13) saturate(.94)';
-      c.drawImage(texture,...rect,x,-h,w,h);
-    }
-    c.filter='none';
+    if(alpha===1) this.illuminated(p,art,index);
+    else c.drawImage(texture,...rect,x,-h,w,h);
     c.shadowBlur=0;
-    if (p.guarding || p.counter) {
-      const color=p.counter?hue:'#96faff';
-      c.translate(76,-115); c.scale(.48,1);
-      flare(c,0,0,142,color,.31);
-      c.globalAlpha*=.78;
+    if(p.counter) this.counterWard(p);
+    else if(p.guarding){
+      const color='#96faff';
+      c.translate(102,-133); c.scale(.38,1);
+      flare(c,0,0,142,color,.22);
+      c.globalAlpha*=.69;
       seal(c,0,0,135,color,this.frame*.018);
     }
     c.restore();
   }
 
-  tag(p) {
+  tag(p,spread) {
     const c=this.c, color=sides[p.side];
     c.save();
-    c.translate(p.x,FLOOR-p.y-350);
+    const shift=clamp(p.x-p.dir*spread*92,this.left+54,this.right-54);
+    c.translate(shift,FLOOR-p.y-357);
     path(c,[-41,-16,42,-16,34,15,-48,15],'#071125ee',color,2);
     path(c,[-10,19,10,19,0,29],color,'#08112e',1.5);
     text(c,this.labels[p.side],-2,1,22,color,'center','italic 900');
@@ -466,17 +418,16 @@ class BattleView extends StageArt {
     const c=this.c,t=f.t,u=t/f.length,id=fighters[f.index].id,ink=inkFor(id);
     const frame=keyAt(t,[5,10,15,23,29,36,44]);
     const img=this.sprites[id+'-spirit'];
-    const size=paired?391:id==='qwen'?462:474;
+    const size=paired?413:['grok','deepseek','wenxin','gpt'].includes(id)?505:id==='qwen'?462:474;
     if(paired){
       // 双方的本体在各自半场相向展翼，只有弹道越过中线。
       const center=(this.left+this.right)*.5;
       const lane=center-f.dir*(244+52*Math.cos(u*Math.PI));
       x=lane+clamp((x-lane)*.16,-26,26);
     }
-    const edges=id==='qwen'?[0,440,882,1328,img.width]:[0,441,886,1330,img.width];
-    const col=frame%4,sx=edges[col]+1,sy=frame<4?0:452;
-    const sw=edges[col+1]-sx-2,sh=frame<4?449:img.height-452;
-    const y=FLOOR-340-(paired?86:54)*Math.sin(u*Math.PI*1.2)+Math.max(0,u-.57)*147;
+    const [sx,sy,sw,sh]=spiritRect(id,img,frame);
+    const rise=id==='deepseek'?61:id==='kimi'?48:id==='grok'?-30:0;
+    const y=FLOOR-340-(paired?86:54)*Math.sin(u*Math.PI*1.2)-rise*Math.sin(u*Math.PI)+Math.max(0,u-.57)*147;
     c.save();
     c.translate(x,y);c.scale(f.dir,1);
     c.globalAlpha=Math.min(1,.32+t*.16,5*(1-u));
@@ -490,7 +441,7 @@ class BattleView extends StageArt {
     for(let j=0;j<23;j++){
       const d=(t*.025+.34*j)%1;
       const h=Math.sin(6*d+3*j)*177;
-      diamond(c,154-489*d,h,Math.sin(Math.PI*d)*(j%5+3),j%2?ink[1]:'#ffdf9a');
+      shard(c,fighters[f.index].spell,154-489*d,h,Math.sin(Math.PI*d)*(j%6+4),t*.1+j,ink);
     }
     c.restore();
   }
@@ -502,7 +453,9 @@ class BattleView extends StageArt {
     c.translate(6,f.move==='air'?-122:-174);
     c.globalCompositeOperation='source-over';
     c.globalAlpha*=.94;
-    if(f.move==='light'){
+    if(f.kind==='twin'||f.kind==='dash'){
+      for(let j=-1;j<=1;j++) strokeRibbon(c,12,60+j*25,reach,-95,66+j*14,15,ink);
+    }else if(f.move==='light'){
       strokeRibbon(c,35,-17,reach,18,12,19,ink);
       strokeRibbon(c,58,8,reach-27,2,-8,5,ink);
     }else{
@@ -527,12 +480,13 @@ class BattleView extends StageArt {
     flare(c,reach*.71,-6,81,ink[1],.66);
     for(let i=0;i<7;i++){
       const v=(i*1.14+u)%1;
-      diamond(c,reach*.55+Math.sin(Math.PI*v)*64,(v-.5)*(power?227:147),3+3*v,ink[2]);
+      shard(c,f.kind,reach*.55+Math.sin(Math.PI*v)*64,(v-.5)*(power?227:147),4+5*v,i+v*6,ink);
     }
   }
 
   charge(p,index){
     if(p.move!=='skill'&&p.move!=='ult') return;
+    if(!['qwen','claude'].includes(p.info.id)) return this.casting(p,index);
     const c=this.c, wind=p.info.id==='qwen',ink=inkFor(p.info.id);
     const u=p.age/moves[p.move].length;
     c.save();
@@ -556,18 +510,10 @@ class BattleView extends StageArt {
   }
 
   summon(f,paired) {
-    const c=this.c, u=f.t/f.length;
+    const u=f.t/f.length;
     const reach=Math.min((f.t+1)*f.speed,f.distance);
     const x=clamp(f.x+f.dir*(reach*.83+110*u),this.left+248,this.right-248);
-    if(motionAtlas[fighters[f.index].id]) return this.spirit(f,x,paired);
-    c.save();
-    c.translate(x,FLOOR-363-30*Math.sin(u*Math.PI));
-    c.scale(f.dir,1);
-    c.globalAlpha=Math.min(1,.35+u*6,3.5-3.5*u);
-    flare(c,0,0,268,f.color,.46);
-    c.rotate(-.11+Math.sin(u*3)*.13);
-    this.magic(f.index,455);
-    c.restore();
+    this.spirit(f,x,paired);
   }
 
   // 柱体按施法事件播放，持续时间与命中、格挡或反击时移除的判定体无关。
@@ -627,81 +573,32 @@ class BattleView extends StageArt {
     if(kind==='pillar') {
       c.rotate(Math.PI/2);
       c.drawImage(this.sprites.fire,358,0,366,1024,-36,-38,72,186);
-    } else if(kind==='burst') {
-      for(let i=0;i<9;i++) {
-        c.fillStyle=i%2?'#fff7df':info.color;
-        c.fillRect(-i*12,Math.sin(i*13+n)*22,7+i%3*4,5);
-      }
-      path(c,[0,-23,21,0,0,23,-21,0],info.color,'white',3);
-    } else if(kind==='moon'||kind==='fan'||kind==='wave') {
-      c.rotate(kind==='fan' ? .12*t : kind==='moon' ? -.65 : -.2);
-      this.magic(fighters.indexOf(info),kind==='wave'?144:109);
-    } else if(kind==='counter') {
-      c.rotate(.1*t+n);
-      path(c,[-19,-28,19,-28,19,28,-19,28],info.glow+'e3',info.color,2);
-      seal(c,0,0,16,info.color,.12*t);
-    } else if(kind==='trap'||kind==='dash') {
-      for (let i=0;i<5;i++) {
-        const a=t*.16+i*TAU/5;
-        c.save(); c.translate(-22+Math.cos(a)*24,Math.sin(a)*24);c.rotate(a);
-        path(c,[-20,0,-6,-6,8,-3,13,0,-2,8],info.color,'#ffead8',1.4);
-        c.restore();
-      }
+    } else if(kind==='fan'){
+      c.rotate(.12*t);
+      this.magic(fighters.indexOf(info),109);
     } else {
-      c.rotate(t*.16+n);
-      circle(c,0,0,32,info.color,2);
-      diamond(c,0,0,42,n%2?'#ffdeff':'#fff7c1');
-      if (kind==='twin') diamond(c,0,42,13,'#ffffff');
+      const ink=inkFor(info.id);
+      for(let i=0;i<5;i++){
+        const v=(t*.071+.19*i)%1;
+        shard(c,kind,-v*176,Math.sin(i*7+n+v*3)*34,Math.sin(v*Math.PI)*11,t*.2+i,ink);
+      }
+      if(kind==='moon') c.rotate(.46);
+      if(kind==='twin'&&n%2) c.scale(1,-1);
+      this.emblem(kind,kind==='wave'?146:kind==='burst'?75:kind==='dash'?126:94);
     }
     c.globalCompositeOperation='lighter';
-    diamond(c,0,0,kind==='orb'?23:14,'#fff9cb');
     flare(c,0,0,27,info.color,.44);
   }
 
-  shot(s,info) {
-    const c = this.c, { kind, age, radius:r } = s;
-    if(kind==='fan') return this.flyingFan(s);
-    if(kind==='pillar' && !age) return this.ignition(s);
-    c.save(); c.translate(s.x,FLOOR-s.y);
-    if (s.delay > 0) {
-      if (kind === 'trap') {
-        c.translate(0,s.y); c.scale(1,.25);
-        seal(c,0,0,100,info.color,this.frame*.06);
-        circle(c,0,0,5+s.delay*4,'#fff4ba',5);
-      }
-      c.restore();
-      return;
-    }
-    c.scale(s.dir,1);
-    const col = info.color;
-    if (kind === 'pillar') { c.restore(); return; }
-    if (kind === 'trap') {
-      c.translate(0,s.y); c.scale(1,.33);
-      flare(c,0,0,111,info.glow,.88);
-      seal(c,0,0,r+10,col,age*.04);
-    } else if (kind === 'nova') {
-      this.novaTrail(s,info);
-    } else {
-      flare(c,0,0,r*1.8,info.glow);
-      if (kind !== 'moon') {
-        const tail = c.createLinearGradient(-r*3,0,0,0);
-        tail.addColorStop(0,info.glow+'00'); tail.addColorStop(1,col);
-        for(let i=0;i<6;i++) {
-          const y = Math.cos(i*37+age*.27)*r*.83;
-          path(c,[-r*(2.1+Math.sin(i)*.9),y,0,-r*.71,r,0,0,r*.71],tail);
-        }
-      }
-      c.globalCompositeOperation = 'lighter';
-      if (['moon','wave','twin','counter'].includes(kind)) {
-        c.globalCompositeOperation = 'source-over';
-        c.rotate(kind === 'moon' ? -.52 : -.15);
-        this.magic(fighters.indexOf(info),r*2.65);
-      } else {
-        c.rotate(age*.1); flare(c,0,0,r*1.35,col);
-        seal(c,0,0,r,col,age*.03);
-        diamond(c,0,0,r*1.3,'#fffbe3');
-      }
-    }
+  shot(s,info){
+    const c=this.c;
+    if(s.kind==='fan') return this.flyingFan(s);
+    if(s.kind==='pillar') return s.age?undefined:this.ignition(s);
+    if(!s.age&&s.kind!=='trap') return;
+    c.save();
+    c.translate(s.x,FLOOR-s.y);c.scale(s.dir,1);
+    if(s.kind==='nova') this.novaTrail(s,info);
+    else this.missile(s,info);
     c.restore();
   }
 
@@ -718,18 +615,17 @@ class BattleView extends StageArt {
         path(c,[0,-3,-47*inv,0,0,3,10,0],f.color);
         break;
       case 'dust':
-        if(f.ink){
-          for(let i=0;i<9;i++){
-            const dx=(i%2?-1:1)*(31+u*(64+13*i)),dy=-Math.sin(Math.PI*u)*(15+i*5);
-            if(this.stage.id==='garden') petal(c,dx,dy,6+i%4,u*7+i);
-            else diamond(c,dx,dy,3+i%3,this.stage.particle);
-          }
+        for(let i=0;i<9;i++){
+          const dx=(i%2?-1:1)*(31+u*(64+13*i)),dy=-Math.sin(Math.PI*u)*(15+i*5);
+          if(this.stage.id==='garden') petal(c,dx,dy,6+i%4,u*7+i);
+          else if(this.stage.id==='city') shard(c,'wave',dx,dy,3+i%4,i,f.ink);
+          else diamond(c,dx,dy,3+i%3,this.stage.particle);
         }
         c.scale(1,.2); circle(c,0,0,39+u*140,'#fff2dd',9*inv); break;
       case 'burst': {
-        const r=(f.superHit?57:f.heavy?77:50)*(.72+u*.70);
+        const r=(f.guarded?48:f.superHit?54:f.heavy?70:49)*(.72+u*.70);
         c.globalCompositeOperation='source-over';
-        c.globalAlpha=inv*.87;
+        c.globalAlpha=inv*(f.guarded?.72:.84);
         this.magic(f.guarded ? 11 : 10,r*2.1,.62);
         c.globalCompositeOperation='lighter';
         flare(c,0,0,r*.82,f.color,.54);
@@ -741,20 +637,7 @@ class BattleView extends StageArt {
         }
         break;
       }
-      case 'arc': {
-        if(f.ink){ this.handArc(f); break; }
-        c.globalAlpha*=.46;
-        c.translate(18,-152);
-        c.rotate(-.63+u*1.46);
-        c.scale(1,f.heavy ? 1 : .68);
-        const r = f.heavy ? 191 : 155;
-        const glow=gradient(c,-r,r*2,[f.color+'00',f.color,'#fff7cd']);
-        c.beginPath(); c.arc(0,0,r,-1.29,1.17);
-        c.bezierCurveTo(r*.97,r*.61,r*1.07,-r*.46,r*.277,-r*.962);
-        c.fillStyle=glow; c.fill();
-        c.beginPath(); c.arc(0,0,r,-.64,1.17);
-        c.strokeStyle='#fff8ea'; c.lineWidth=3; c.stroke(); break;
-      }
+      case 'arc': this.handArc(f); break;
       case 'tip':
         c.globalCompositeOperation = 'source-over';
         c.scale(f.dir,1);
